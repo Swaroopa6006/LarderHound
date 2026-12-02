@@ -1,0 +1,8 @@
+{
+  "name": "Larder & Hound",
+  "description": "Fresh human-grade, gently cooked dog meals portioned to your dog's weight, breed, and activity.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
