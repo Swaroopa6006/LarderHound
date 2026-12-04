@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Larder & Hound",
+    "slug": "larder-and-hound",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "larderandhound",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.larderandhound.app"
+    },
+    "android": {
+      "package": "com.larderandhound.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#1B4D3E"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
