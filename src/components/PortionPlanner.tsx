@@ -44,6 +44,7 @@ export function PortionPlanner({
   const [calculation, setCalculation] = useState<PortionCalculationResult | null>(null);
   const [loadingCalc, setLoadingCalc] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [retryCounter, setRetryCounter] = useState(0);
   const [breedQuery, setBreedQuery] = useState(config.breed);
   const [showBreedList, setShowBreedList] = useState(false);
 
@@ -79,7 +80,7 @@ export function PortionPlanner({
       active = false;
       clearTimeout(timer);
     };
-  }, [config]);
+  }, [config, retryCounter]);
 
   const matchingBreeds = BREED_LIST.filter((b) =>
     b.name.toLowerCase().includes(breedQuery.trim().toLowerCase())
@@ -556,9 +557,16 @@ export function PortionPlanner({
             {error && (
               <div
                 role="alert"
-                className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800"
+                className="mt-4 flex flex-col gap-3 rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between"
               >
-                {error}
+                <span>{error}</span>
+                <button
+                  type="button"
+                  onClick={() => setRetryCounter((n) => n + 1)}
+                  className="shrink-0 self-start rounded-md border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-900 hover:bg-red-100 transition-colors cursor-pointer sm:self-auto"
+                >
+                  Retry
+                </button>
               </div>
             )}
 

@@ -155,3 +155,41 @@ export interface Order {
   shippingAddress: ShippingAddress;
   createdAt: string;
 }
+
+export interface AdminAuthStatus {
+  configured: boolean;
+  mode: 'env' | 'claimed' | 'unclaimed';
+}
+
+export interface AdminMetrics {
+  totalCustomers: number;
+  totalDogs: number;
+  activeSubscriptions: number;
+  pausedSubscriptions: number;
+  totalSubscriptions: number;
+  monthlyRecurringRevenue: number;
+  totalOrderRevenue: number;
+  dailyCookedGrams: number;
+  dailyPouches: number;
+  pendingOrdersCount: number;
+  totalOrders: number;
+}
+
+export interface KitchenBatchItem {
+  slug: string;
+  name: string;
+  proteinSource: string;
+  dailyGrams: number;
+  weeklyKg: number;
+  activeDogsCount: number;
+}
+
+export interface AdminOverviewResponse {
+  metrics: AdminMetrics;
+  kitchenBatch: KitchenBatchItem[];
+  orders: Order[];
+  subscriptions: Subscription[];
+  recipes: Recipe[];
+  customers: User[];
+  dogs: DogProfile[];
+}

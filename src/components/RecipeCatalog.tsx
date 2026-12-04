@@ -5,6 +5,8 @@ import type { Recipe } from '../types/index.ts';
 interface RecipeCatalogProps {
   recipes: Recipe[];
   loading: boolean;
+  error?: string | null;
+  onRetry?: () => void;
   selectedSlugs: string[];
   onToggleRecipe: (slug: string) => void;
 }
@@ -14,6 +16,8 @@ const PROTEIN_FILTERS = ['All', 'Turkey', 'Beef', 'Fish', 'Lamb'] as const;
 export function RecipeCatalog({
   recipes,
   loading,
+  error,
+  onRetry,
   selectedSlugs,
   onToggleRecipe,
 }: RecipeCatalogProps) {
@@ -79,6 +83,25 @@ export function RecipeCatalog({
                 className="h-[380px] animate-pulse rounded-xl border border-[#E2E6DF] bg-[#F9FAF8]"
               />
             ))}
+          </div>
+        ) : error && safeRecipes.length === 0 ? (
+          <div
+            role="alert"
+            className="mt-10 flex flex-col items-start justify-between gap-4 rounded-xl border border-red-200 bg-red-50 p-6 sm:flex-row sm:items-center"
+          >
+            <div>
+              <p className="text-sm font-semibold text-red-900">Unable to load kitchen recipes</p>
+              <p className="mt-1 text-sm text-red-800">{error}</p>
+            </div>
+            {onRetry && (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="h-10 shrink-0 rounded-lg bg-[#1B4D3E] px-4 text-sm font-semibold text-white hover:bg-[#153D31] transition-colors cursor-pointer"
+              >
+                Retry Loading Recipes
+              </button>
+            )}
           </div>
         ) : (
           <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">

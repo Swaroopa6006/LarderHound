@@ -70,6 +70,13 @@ export function verifyToken(token: string): AuthPayload | null {
   }
 }
 
+export function verifySecretConstantTime(input: string, expected: string): boolean {
+  if (!input || !expected) return false;
+  const inputDigest = crypto.createHash('sha256').update(input).digest();
+  const expectedDigest = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(inputDigest, expectedDigest);
+}
+
 export function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -84,4 +91,14 @@ export function requireAuth(req: AuthenticatedRequest, res: Response, next: Next
   }
   req.user = payload;
   next();
+}
+
+export function requireAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
+  requireAuth(req, res, () => {
+    if (req.user?.role !== 'admin') {
+      res.status(403).json({ error: 'Admin privileges required for this action.' });
+      return;
+    }
+    next();
+  });
 }

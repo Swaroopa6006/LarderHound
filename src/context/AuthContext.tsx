@@ -5,8 +5,11 @@ import type { User } from '../types/index.ts';
 interface AuthContextValue {
   user: User | null;
   isAuthenticated: boolean;
+  isAdmin: boolean;
   login: (email: string, password: string) => Promise<User>;
   register: (name: string, email: string, password: string) => Promise<User>;
+  claimAdmin: (password: string) => Promise<User>;
+  loginAdmin: (passcode: string) => Promise<User>;
   logout: () => void;
 }
 
@@ -29,6 +32,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.user;
   }, []);
 
+  const claimAdmin = useCallback(async (password: string) => {
+    const res = await api.adminClaimPasscode(password);
+    setAuthToken(res.token);
+    setUser(res.user);
+    return res.user;
+  }, []);
+
+  const loginAdmin = useCallback(async (passcode: string) => {
+    const res = await api.adminLogin(passcode);
+    setAuthToken(res.token);
+    setUser(res.user);
+    return res.user;
+  }, []);
+
   const logout = useCallback(() => {
     setAuthToken(null);
     setUser(null);
@@ -39,8 +56,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         isAuthenticated: Boolean(user),
+        isAdmin: user?.role === 'admin',
         login,
         register,
+        claimAdmin,
+        loginAdmin,
         logout,
       }}
     >

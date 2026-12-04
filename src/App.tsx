@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AdminPanel } from './components/AdminPanel.tsx';
 import { AuthModal } from './components/AuthModal.tsx';
 import { BoxDrawer } from './components/BoxDrawer.tsx';
 import { CulinaryStandards } from './components/CulinaryStandards.tsx';
@@ -22,7 +23,8 @@ function AppShell() {
   const { isAuthenticated } = useAuth();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loadingRecipes, setLoadingRecipes] = useState(true);
-  const [activeView, setActiveView] = useState<'storefront' | 'portal'>('storefront');
+  const [recipesError, setRecipesError] = useState<string | null>(null);
+  const [activeView, setActiveView] = useState<'storefront' | 'portal' | 'admin'>('storefront');
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [boxDrawerOpen, setBoxDrawerOpen] = useState(false);
   const [boxItems, setBoxItems] = useState<BoxDraftItem[]>([]);
@@ -42,27 +44,23 @@ function AppShell() {
     selectedRecipeSlugs: ['pasture-turkey-sweet-potato', 'wild-salmon-quinoa'],
   });
 
-  useEffect(() => {
-    let mounted = true;
-    api
-      .listRecipes()
-      .then((data) => {
-        if (mounted) {
-          setRecipes(Array.isArray(data) ? data : []);
-        }
-      })
-      .catch((err) => {
-        console.error('Failed to load recipes:', err);
-      })
-      .finally(() => {
-        if (mounted) {
-          setLoadingRecipes(false);
-        }
-      });
-    return () => {
-      mounted = false;
-    };
+  const loadRecipes = useCallback(async () => {
+    setLoadingRecipes(true);
+    setRecipesError(null);
+    try {
+      const data = await api.listRecipes();
+      setRecipes(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error('Failed to load recipes:', err);
+      setRecipesError(err instanceof Error ? err.message : 'Unable to load recipes.');
+    } finally {
+      setLoadingRecipes(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadRecipes();
+  }, [loadRecipes]);
 
   const scrollToSection = useCallback((sectionId: string) => {
     setActiveView('storefront');
@@ -140,11 +138,20 @@ function AppShell() {
             setAuthModalOpen(true);
           }
         }}
+        onOpenAdmin={() => {
+          setActiveView('admin');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
         onOpenAuth={() => setAuthModalOpen(true)}
         onOpenBox={() => setBoxDrawerOpen(true)}
       />
 
-      {activeView === 'portal' && isAuthenticated ? (
+      {activeView === 'admin' ? (
+        <AdminPanel
+          onBackToStorefront={() => setActiveView('storefront')}
+          onRecipesUpdated={loadRecipes}
+        />
+      ) : activeView === 'portal' && isAuthenticated ? (
         <SubscriptionPortal
           recipes={recipes}
           onBackToStorefront={() => setActiveView('storefront')}
@@ -165,6 +172,8 @@ function AppShell() {
           <RecipeCatalog
             recipes={recipes}
             loading={loadingRecipes}
+            error={recipesError}
+            onRetry={loadRecipes}
             selectedSlugs={plannerConfig.selectedRecipeSlugs}
             onToggleRecipe={handleToggleRecipeInPlan}
           />
@@ -181,6 +190,10 @@ function AppShell() {
           } else {
             setAuthModalOpen(true);
           }
+        }}
+        onOpenAdmin={() => {
+          setActiveView('admin');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
       />
 

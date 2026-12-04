@@ -2,10 +2,11 @@ import { ShoppingBag } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.tsx';
 
 interface NavbarProps {
-  activeView: 'storefront' | 'portal';
+  activeView: 'storefront' | 'portal' | 'admin';
   boxCount: number;
   onNavigateSection: (sectionId: string) => void;
   onOpenPortal: () => void;
+  onOpenAdmin: () => void;
   onOpenAuth: () => void;
   onOpenBox: () => void;
 }
@@ -15,10 +16,11 @@ export function Navbar({
   boxCount,
   onNavigateSection,
   onOpenPortal,
+  onOpenAdmin,
   onOpenAuth,
   onOpenBox,
 }: NavbarProps) {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, isAdmin, user } = useAuth();
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#E2E6DF] bg-[#F9FAF8]/95 backdrop-blur-sm">
@@ -71,15 +73,27 @@ export function Navbar({
             Standards
           </a>
           {isAuthenticated ? (
-            <button
-              type="button"
-              onClick={onOpenPortal}
-              className={`cursor-pointer transition-colors whitespace-nowrap shrink-0 hover:underline underline-offset-4 ${
-                activeView === 'portal' ? 'text-[#1B4D3E] font-semibold' : 'text-[#525C54] hover:text-[#141A16]'
-              }`}
-            >
-              {user?.name.split(' ')[0]}&apos;s Box
-            </button>
+            isAdmin ? (
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                className={`cursor-pointer transition-colors whitespace-nowrap shrink-0 hover:underline underline-offset-4 ${
+                  activeView === 'admin' ? 'text-[#1B4D3E] font-semibold' : 'text-[#525C54] hover:text-[#141A16]'
+                }`}
+              >
+                Admin Console
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenPortal}
+                className={`cursor-pointer transition-colors whitespace-nowrap shrink-0 hover:underline underline-offset-4 ${
+                  activeView === 'portal' ? 'text-[#1B4D3E] font-semibold' : 'text-[#525C54] hover:text-[#141A16]'
+                }`}
+              >
+                {user?.name.split(' ')[0]}&apos;s Box
+              </button>
+            )
           ) : (
             <button
               type="button"

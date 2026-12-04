@@ -4,6 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { env } from './server/config/env.ts';
 import { initDatabase } from './server/db/store.ts';
+import adminRoutes from './server/routes/admin.ts';
 import authRoutes from './server/routes/auth.ts';
 import dogsRoutes from './server/routes/dogs.ts';
 import ordersRoutes from './server/routes/orders.ts';
@@ -46,6 +47,7 @@ async function startServer() {
   });
 
   app.use('/api/auth', authRoutes);
+  app.use('/api/admin', adminRoutes);
   app.use('/api/recipes', recipesRoutes);
   app.use('/api/plans', plansRoutes);
   app.use('/api/dogs', dogsRoutes);
@@ -69,6 +71,20 @@ async function startServer() {
       res.status(500).json({ error: 'An unexpected server error occurred.' });
     }
   );
+
+  app.get('/downloads/:filename', (req, res, next) => {
+    const safeName = path.basename(req.params.filename || '');
+    if (!/^[a-zA-Z0-9._-]+\.(pdf|docx)$/.test(safeName)) {
+      next();
+      return;
+    }
+    const candidate = path.resolve(__dirname, 'public', 'downloads', safeName);
+    if (fs.existsSync(candidate)) {
+      res.download(candidate, safeName);
+      return;
+    }
+    next();
+  });
 
   const distPath = path.resolve(__dirname, 'dist');
   const hasBuiltFrontend = env.serveStatic && fs.existsSync(path.join(distPath, 'index.html'));

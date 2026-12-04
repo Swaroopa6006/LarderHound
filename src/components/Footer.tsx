@@ -1,9 +1,10 @@
 interface FooterProps {
   onNavigateSection: (sectionId: string) => void;
   onOpenPortal: () => void;
+  onOpenAdmin: () => void;
 }
 
-export function Footer({ onNavigateSection, onOpenPortal }: FooterProps) {
+export function Footer({ onNavigateSection, onOpenPortal, onOpenAdmin }: FooterProps) {
   return (
     <footer className="bg-[#F9FAF8] py-10">
       <div className="mx-auto flex max-w-[1200px] flex-col items-start justify-between gap-6 px-4 sm:flex-row sm:items-center sm:px-6">
@@ -53,6 +54,13 @@ export function Footer({ onNavigateSection, onOpenPortal }: FooterProps) {
             className="hover:text-[#141A16] transition-colors cursor-pointer"
           >
             My Subscription
+          </button>
+          <button
+            type="button"
+            onClick={onOpenAdmin}
+            className="hover:text-[#141A16] transition-colors cursor-pointer"
+          >
+            Kitchen Admin
           </button>
           <span className="text-[#8A948C]">© {new Date().getFullYear()} Larder &amp; Hound</span>
         </nav>

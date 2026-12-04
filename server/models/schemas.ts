@@ -219,8 +219,17 @@ const OrderSchema = new Schema(
   { timestamps: true }
 );
 
+const AdminConfigSchema = new Schema(
+  {
+    key: { type: String, required: true, unique: true },
+    passwordHash: { type: String, required: true },
+  },
+  { timestamps: true }
+);
+
 export const UserModel = mongoose.models.User || mongoose.model('User', UserSchema);
 export const RecipeModel = mongoose.models.Recipe || mongoose.model('Recipe', RecipeSchema);
 export const DogProfileModel = mongoose.models.DogProfile || mongoose.model('DogProfile', DogProfileSchema);
 export const SubscriptionModel = mongoose.models.Subscription || mongoose.model('Subscription', SubscriptionSchema);
 export const OrderModel = mongoose.models.Order || mongoose.model('Order', OrderSchema);
+export const AdminConfigModel = mongoose.models.AdminConfig || mongoose.model('AdminConfig', AdminConfigSchema);

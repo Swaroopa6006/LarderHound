@@ -1,4 +1,6 @@
 import type {
+  AdminAuthStatus,
+  AdminOverviewResponse,
   DogProfile,
   Order,
   PortionCalculationResult,
@@ -22,7 +24,15 @@ export function getAuthToken(): string | null {
   return memoryToken;
 }
 
-async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function waitMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function apiFetch<T>(
+  path: string,
+  options: RequestInit = {},
+  retryConfig?: { retries?: number }
+): Promise<T> {
   const headers = new Headers(options.headers);
   if (!headers.has('Content-Type') && options.body) {
     headers.set('Content-Type', 'application/json');
@@ -31,10 +41,35 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
     headers.set('Authorization', `Bearer ${memoryToken}`);
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-  });
+  const maxRetries = retryConfig?.retries ?? ((options.method || 'GET').toUpperCase() === 'GET' ? 2 : 0);
+  let response: Response | null = null;
+  let lastNetworkError: unknown = null;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      response = await fetch(`${API_BASE}${path}`, {
+        ...options,
+        headers,
+      });
+      lastNetworkError = null;
+      break;
+    } catch (err) {
+      lastNetworkError = err;
+      if (attempt < maxRetries) {
+        await waitMs(1500 * (attempt + 1));
+      }
+    }
+  }
+
+  if (!response) {
+    const rawMsg = lastNetworkError instanceof Error ? lastNetworkError.message : '';
+    if (!rawMsg || /failed to fetch|networkerror|load failed/i.test(rawMsg)) {
+      throw new Error(
+        'Unable to reach the kitchen API server. If the backend was asleep, wait a few seconds and retry.'
+      );
+    }
+    throw new Error(rawMsg);
+  }
 
   const contentType = response.headers.get('content-type') || '';
   if (!contentType.includes('application/json')) {
@@ -56,15 +91,19 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
 
 export const api = {
   async listRecipes(): Promise<Recipe[]> {
-    const res = await apiFetch<{ recipes?: Recipe[] }>('/api/recipes');
+    const res = await apiFetch<{ recipes?: Recipe[] }>('/api/recipes', {}, { retries: 2 });
     return Array.isArray(res.recipes) ? res.recipes : [];
   },
 
   async calculatePortion(input: PortionConfigInput): Promise<PortionCalculationResult> {
-    const res = await apiFetch<{ calculation?: PortionCalculationResult }>('/api/plans/calculate', {
-      method: 'POST',
-      body: JSON.stringify(input),
-    });
+    const res = await apiFetch<{ calculation?: PortionCalculationResult }>(
+      '/api/plans/calculate',
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      },
+      { retries: 2 }
+    );
     if (!res.calculation) {
       throw new Error('Portion calculation unavailable.');
     }
@@ -173,5 +212,79 @@ export const api = {
   async listOrders(): Promise<Order[]> {
     const res = await apiFetch<{ orders?: Order[] }>('/api/orders');
     return Array.isArray(res.orders) ? res.orders : [];
+  },
+
+  async adminGetAuthStatus(): Promise<AdminAuthStatus> {
+    return apiFetch<AdminAuthStatus>('/api/admin/auth/status');
+  },
+
+  async adminClaimPasscode(password: string): Promise<{ token: string; user: User }> {
+    return apiFetch<{ token: string; user: User }>('/api/admin/auth/claim', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    });
+  },
+
+  async adminLogin(passcode: string): Promise<{ token: string; user: User }> {
+    return apiFetch<{ token: string; user: User }>('/api/admin/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ passcode }),
+    });
+  },
+
+  async adminGetOverview(): Promise<AdminOverviewResponse> {
+    return apiFetch<AdminOverviewResponse>('/api/admin/overview');
+  },
+
+  async adminUpdateOrderStatus(
+    id: string,
+    status: Order['status']
+  ): Promise<Order> {
+    const res = await apiFetch<{ order: Order }>(
+      `/api/admin/orders/${encodeURIComponent(id)}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }
+    );
+    return res.order;
+  },
+
+  async adminUpdateSubscription(
+    id: string,
+    payload: { status?: Subscription['status']; nextDeliveryDate?: string }
+  ): Promise<Subscription> {
+    const res = await apiFetch<{ subscription: Subscription }>(
+      `/api/admin/subscriptions/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
+    return res.subscription;
+  },
+
+  async adminCreateRecipe(
+    payload: Omit<Recipe, '_id' | 'slug'>
+  ): Promise<Recipe> {
+    const res = await apiFetch<{ recipe: Recipe }>('/api/admin/recipes', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res.recipe;
+  },
+
+  async adminUpdateRecipe(
+    id: string,
+    payload: Partial<Pick<Recipe, 'name' | 'tagline' | 'cookingTempC' | 'kcalPer100g' | 'pricePer100g' | 'dietaryTags'>>
+  ): Promise<Recipe> {
+    const res = await apiFetch<{ recipe: Recipe }>(
+      `/api/admin/recipes/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
+    return res.recipe;
   },
 };

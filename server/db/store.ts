@@ -11,6 +11,7 @@ import type {
   UserEntity,
 } from '../models/schemas.ts';
 import {
+  AdminConfigModel,
   DogProfileModel,
   OrderModel,
   RecipeModel,
@@ -25,6 +26,10 @@ interface LocalStoreData {
   dogs: DogProfileEntity[];
   subscriptions: SubscriptionEntity[];
   orders: OrderEntity[];
+  adminConfig?: {
+    passwordHash: string;
+    updatedAt: string;
+  };
 }
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
@@ -63,6 +68,10 @@ function loadLocalData(): void {
         dogs: Array.isArray(parsed.dogs) ? parsed.dogs : [],
         subscriptions: Array.isArray(parsed.subscriptions) ? parsed.subscriptions : [],
         orders: Array.isArray(parsed.orders) ? parsed.orders : [],
+        adminConfig:
+          parsed.adminConfig && typeof parsed.adminConfig.passwordHash === 'string'
+            ? parsed.adminConfig
+            : undefined,
       };
       return;
     } catch {
@@ -528,5 +537,161 @@ export const db = {
     localData.orders.push(created);
     saveLocalData();
     return created;
+  },
+
+  async getAdminPasscodeHash(): Promise<string | null> {
+    if (useMongo) {
+      const doc = (await AdminConfigModel.findOne({ key: 'primary' }).lean()) as
+        | { passwordHash?: string }
+        | null;
+      return doc?.passwordHash || null;
+    }
+    return localData.adminConfig?.passwordHash || null;
+  },
+
+  async claimAdminPasscodeHash(passwordHash: string): Promise<boolean> {
+    if (useMongo) {
+      try {
+        const res = await AdminConfigModel.updateOne(
+          { key: 'primary' },
+          { $setOnInsert: { key: 'primary', passwordHash } },
+          { upsert: true }
+        );
+        return Boolean(res.upsertedCount === 1);
+      } catch {
+        return false;
+      }
+    }
+    if (localData.adminConfig?.passwordHash) {
+      return false;
+    }
+    localData.adminConfig = {
+      passwordHash,
+      updatedAt: new Date().toISOString(),
+    };
+    saveLocalData();
+    return true;
+  },
+
+  async listAllUsers(): Promise<Array<Omit<UserEntity, 'passwordHash'>>> {
+    if (useMongo) {
+      const docs = await UserModel.find({}, { passwordHash: 0 }).sort({ createdAt: -1 }).lean();
+      return docs.map((d) => serializeDoc<Omit<UserEntity, 'passwordHash'>>(d));
+    }
+    return [...localData.users]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map(({ passwordHash: _ignored, ...safe }) => safe);
+  },
+
+  async listAllDogs(): Promise<DogProfileEntity[]> {
+    if (useMongo) {
+      const docs = await DogProfileModel.find().sort({ createdAt: -1 }).lean();
+      return docs.map((d) => serializeDoc<DogProfileEntity>(d));
+    }
+    return [...localData.dogs].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  },
+
+  async listAllSubscriptions(): Promise<SubscriptionEntity[]> {
+    if (useMongo) {
+      const docs = await SubscriptionModel.find().sort({ createdAt: -1 }).lean();
+      return docs.map((d) => serializeDoc<SubscriptionEntity>(d));
+    }
+    return [...localData.subscriptions].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  },
+
+  async adminUpdateSubscription(
+    id: string,
+    updates: Partial<SubscriptionEntity>
+  ): Promise<SubscriptionEntity | null> {
+    if (useMongo) {
+      if (!mongoose.isValidObjectId(id)) return null;
+      const doc = await SubscriptionModel.findByIdAndUpdate(
+        id,
+        { $set: updates },
+        { new: true }
+      ).lean();
+      return doc ? serializeDoc<SubscriptionEntity>(doc) : null;
+    }
+    const idx = localData.subscriptions.findIndex((s) => s._id === id);
+    if (idx === -1) return null;
+    localData.subscriptions[idx] = {
+      ...localData.subscriptions[idx],
+      ...updates,
+      _id: localData.subscriptions[idx]._id,
+      userId: localData.subscriptions[idx].userId,
+      updatedAt: new Date().toISOString(),
+    };
+    saveLocalData();
+    return localData.subscriptions[idx];
+  },
+
+  async listAllOrders(): Promise<OrderEntity[]> {
+    if (useMongo) {
+      const docs = await OrderModel.find().sort({ createdAt: -1 }).lean();
+      return docs.map((d) => serializeDoc<OrderEntity>(d));
+    }
+    return [...localData.orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  },
+
+  async adminUpdateOrderStatus(
+    id: string,
+    status: OrderEntity['status']
+  ): Promise<OrderEntity | null> {
+    if (useMongo) {
+      if (!mongoose.isValidObjectId(id)) return null;
+      const doc = await OrderModel.findByIdAndUpdate(
+        id,
+        { $set: { status } },
+        { new: true }
+      ).lean();
+      return doc ? serializeDoc<OrderEntity>(doc) : null;
+    }
+    const idx = localData.orders.findIndex((o) => o._id === id);
+    if (idx === -1) return null;
+    localData.orders[idx] = {
+      ...localData.orders[idx],
+      status,
+    };
+    saveLocalData();
+    return localData.orders[idx];
+  },
+
+  async createRecipe(input: Omit<RecipeEntity, '_id'>): Promise<RecipeEntity> {
+    if (useMongo) {
+      const doc = await RecipeModel.create(input);
+      return serializeDoc<RecipeEntity>(doc);
+    }
+    const created: RecipeEntity = {
+      ...input,
+      _id: createObjectId(),
+    };
+    localData.recipes.push(created);
+    saveLocalData();
+    return created;
+  },
+
+  async updateRecipe(
+    id: string,
+    updates: Partial<Omit<RecipeEntity, '_id' | 'slug'>>
+  ): Promise<RecipeEntity | null> {
+    if (useMongo) {
+      if (!mongoose.isValidObjectId(id)) return null;
+      const doc = await RecipeModel.findByIdAndUpdate(
+        id,
+        { $set: updates },
+        { new: true }
+      ).lean();
+      return doc ? serializeDoc<RecipeEntity>(doc) : null;
+    }
+    const idx = localData.recipes.findIndex((r) => r._id === id);
+    if (idx === -1) return null;
+    localData.recipes[idx] = {
+      ...localData.recipes[idx],
+      ...updates,
+      _id: localData.recipes[idx]._id,
+      slug: localData.recipes[idx].slug,
+    };
+    saveLocalData();
+    return localData.recipes[idx];
   },
 };
