@@ -1,265 +1,446 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useRouter } from 'expo-router';
-import { CheckCircle2, LogOut, ShieldCheck, User as UserIcon } from 'lucide-react-native';
+import {
+  ChefHat,
+  Scale,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  Sun,
+  Moon,
+  Utensils,
+} from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../src/context/AuthContext';
-import { API_BASE, api } from '../../src/lib/api';
+import { usePlan } from '../../src/context/PlanContext';
+import { api, resolveRecipeImageUrl } from '../../src/lib/api';
 import { colors } from '../../src/theme/colors';
+import type { DogProfile, Recipe } from '../../src/types';
 
-export default function MobileHomeScreen() {
+export default function MobileFeedingHub() {
   const router = useRouter();
-  const { user, initializing, isAuthenticated, logout } = useAuth();
-  const [recipesCount, setRecipesCount] = useState<number | null>(null);
-  const [apiError, setApiError] = useState<string | null>(null);
+  const { user, isAuthenticated, isAdmin } = useAuth();
+  const { plannerConfig, boxItems } = usePlan();
+
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [dogs, setDogs] = useState<DogProfile[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
-    async function checkBackend() {
+    async function loadHub() {
+      setLoading(true);
       try {
-        const list = await api.listRecipes();
-        if (active) {
-          setRecipesCount(list.length);
-          setApiError(null);
+        const recipeList = await api.listRecipes();
+        if (active) setRecipes(Array.isArray(recipeList) ? recipeList : []);
+        if (isAuthenticated && !isAdmin) {
+          const dogList = await api.listDogs();
+          if (active) setDogs(Array.isArray(dogList) ? dogList : []);
+        } else if (active) {
+          setDogs([]);
         }
-      } catch (err) {
-        if (active) {
-          setApiError(err instanceof Error ? err.message : 'Kitchen API unavailable');
-        }
+      } catch {
+        // Handled gracefully with empty states
+      } finally {
+        if (active) setLoading(false);
       }
     }
-    void checkBackend();
+    void loadHub();
     return () => {
       active = false;
     };
-  }, []);
+  }, [isAuthenticated, isAdmin]);
+
+  const primaryDog = dogs[0];
+  const dailyGrams = primaryDog?.dailyGrams ?? 930;
+  const pouchGrams = Math.round(dailyGrams / 2);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.container}>
-        <View style={styles.heroCard}>
-          <Text style={styles.eyebrow}>HUMAN-GRADE CANINE NUTRITION</Text>
-          <Text style={styles.headline}>Fresh small-batch meals portioned for your dog</Text>
-          <Text style={styles.copy}>
-            Mobile app connected directly to your Larder & Hound kitchen API ({API_BASE}).
-          </Text>
-
-          <View style={styles.statusRow}>
-            {recipesCount !== null ? (
-              <View style={styles.statusBadge}>
-                <CheckCircle2 size={15} color={colors.brand} />
-                <Text style={styles.statusText}>
-                  Kitchen API Connected · {recipesCount} active recipes
-                </Text>
-              </View>
-            ) : apiError ? (
-              <Text style={styles.errorText}>{apiError}</Text>
-            ) : (
-              <View style={styles.statusBadge}>
-                <ActivityIndicator size="small" color={colors.brand} />
-                <Text style={styles.statusText}>Connecting to kitchen API...</Text>
-              </View>
-            )}
+        {/* Mobile Top Greeting Header */}
+        <View style={styles.topHeader}>
+          <View style={styles.flex}>
+            <Text style={styles.greetingEyebrow}>
+              {isAuthenticated ? `WELCOME BACK, ${user?.name.split(' ')[0].toUpperCase()}` : 'LARDER & HOUND'}
+            </Text>
+            <Text style={styles.greetingTitle}>
+              {primaryDog ? `${primaryDog.name}'s Daily Bowl` : 'Today’s Kitchen Hub'}
+            </Text>
           </View>
+          <Pressable style={styles.introChip} onPress={() => router.push('/onboarding')}>
+            <Sparkles size={13} color={colors.brand} />
+            <Text style={styles.introChipText}>App Intro</Text>
+          </Pressable>
         </View>
 
-        <View style={styles.accountCard}>
-          <View style={styles.accountHeader}>
-            <View style={styles.iconCircle}>
-              {isAuthenticated ? (
-                <ShieldCheck size={20} color={colors.brand} />
-              ) : (
-                <UserIcon size={20} color={colors.brand} />
-              )}
+        {/* Native Dark Feeding Card (Distinct Mobile Dashboard Card) */}
+        <View style={styles.feedingCard}>
+          <View style={styles.feedingHeader}>
+            <View>
+              <Text style={styles.feedingLabel}>
+                {primaryDog
+                  ? `${primaryDog.breed.toUpperCase()} · ${primaryDog.dailyCalories} KCAL/DAY`
+                  : `${plannerConfig.dogName.toUpperCase()} · PREVIEW PLAN`}
+              </Text>
+              <Text style={styles.feedingTotal}>{dailyGrams}g Fresh Food / Day</Text>
             </View>
+            <View style={styles.tempBadge}>
+              <ChefHat size={14} color="#A7F3D0" />
+              <Text style={styles.tempBadgeText}>82°C</Text>
+            </View>
+          </View>
+
+          <View style={styles.pouchSplitRow}>
+            <View style={styles.pouchBox}>
+              <View style={styles.pouchIconRow}>
+                <Sun size={14} color="#FDE68A" />
+                <Text style={styles.pouchLabel}>AM POUCH</Text>
+              </View>
+              <Text style={styles.pouchWeight}>{pouchGrams}g</Text>
+            </View>
+
+            <View style={styles.pouchBox}>
+              <View style={styles.pouchIconRow}>
+                <Moon size={14} color="#A7F3D0" />
+                <Text style={styles.pouchLabel}>PM POUCH</Text>
+              </View>
+              <Text style={styles.pouchWeight}>{pouchGrams}g</Text>
+            </View>
+          </View>
+
+          <Pressable
+            style={styles.feedingActionBtn}
+            onPress={() => router.push('/(tabs)/builder')}
+          >
+            <Text style={styles.feedingActionText}>
+              {primaryDog ? 'Adjust Portion or Swap Recipes' : 'Calculate Your Dog’s Exact Portion'}
+            </Text>
+          </Pressable>
+        </View>
+
+        {/* 2x2 Quick Action Tiles */}
+        <View style={styles.quickGrid}>
+          <Pressable style={styles.quickTile} onPress={() => router.push('/(tabs)/builder')}>
+            <View style={styles.quickIcon}>
+              <Scale size={18} color={colors.brand} />
+            </View>
+            <Text style={styles.quickTitle}>Portion Builder</Text>
+            <Text style={styles.quickSub}>Breed &amp; kcal math</Text>
+          </Pressable>
+
+          <Pressable style={styles.quickTile} onPress={() => router.push('/(tabs)/recipes')}>
+            <View style={styles.quickIcon}>
+              <Utensils size={18} color={colors.brand} />
+            </View>
+            <Text style={styles.quickTitle}>Kitchen Menu</Text>
+            <Text style={styles.quickSub}>{recipes.length || 4} fresh recipes</Text>
+          </Pressable>
+
+          <Pressable style={styles.quickTile} onPress={() => router.push('/(tabs)/box')}>
+            <View style={styles.quickIcon}>
+              <ShoppingBag size={18} color={colors.brand} />
+            </View>
+            <Text style={styles.quickTitle}>Meal Box</Text>
+            <Text style={styles.quickSub}>
+              {boxItems.length > 0 ? `${boxItems.length} box ready` : 'Free shipping $75+'}
+            </Text>
+          </Pressable>
+
+          <Pressable style={styles.quickTile} onPress={() => router.push('/admin')}>
+            <View style={styles.quickIcon}>
+              <ShieldCheck size={18} color={colors.brand} />
+            </View>
+            <Text style={styles.quickTitle}>Kitchen Admin</Text>
+            <Text style={styles.quickSub}>Orders &amp; batches</Text>
+          </Pressable>
+        </View>
+
+        {/* Horizontal Featured Recipes Carousel */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Cooked Fresh Today</Text>
+          <Pressable onPress={() => router.push('/(tabs)/recipes')}>
+            <Text style={styles.seeAll}>See All</Text>
+          </Pressable>
+        </View>
+
+        {loading ? (
+          <ActivityIndicator color={colors.brand} style={{ marginVertical: 20 }} />
+        ) : (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.carousel}
+          >
+            {recipes.map((r) => (
+              <Pressable
+                key={r._id}
+                style={styles.recipeCard}
+                onPress={() => router.push('/(tabs)/recipes')}
+              >
+                <Image
+                  source={{ uri: resolveRecipeImageUrl(r.imageUrl) }}
+                  style={styles.recipeImage}
+                  resizeMode="cover"
+                />
+                <View style={styles.recipeInfo}>
+                  <Text style={styles.recipeProtein}>{r.proteinSource.toUpperCase()}</Text>
+                  <Text style={styles.recipeName} numberOfLines={1}>
+                    {r.name}
+                  </Text>
+                  <Text style={styles.recipePrice}>
+                    ${r.pricePer100g.toFixed(2)}/100g · {r.kcalPer100g} kcal
+                  </Text>
+                </View>
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
+
+        {/* Guest Sign In Callout */}
+        {!isAuthenticated && (
+          <Pressable style={styles.authBanner} onPress={() => router.push('/auth')}>
             <View style={styles.flex}>
-              <Text style={styles.cardTitle}>
-                {initializing
-                  ? 'Checking session...'
-                  : isAuthenticated
-                    ? `Welcome back, ${user?.name}`
-                    : 'Member Account'}
-              </Text>
-              <Text style={styles.cardSubtitle}>
-                {isAuthenticated
-                  ? `${user?.email} · Role: ${user?.role}`
-                  : 'Sign in or try Maya & Barnaby’s demo profile'}
+              <Text style={styles.authBannerTitle}>Sign in or try Maya &amp; Barnaby</Text>
+              <Text style={styles.authBannerSub}>
+                Sync saved dog profiles, delivery schedules, and orders.
               </Text>
             </View>
-          </View>
-
-          {isAuthenticated ? (
-            <Pressable
-              style={({ pressed }) => [styles.outlineButton, pressed && styles.pressed]}
-              onPress={() => void logout()}
-            >
-              <LogOut size={16} color={colors.ink} />
-              <Text style={styles.outlineButtonText}>Sign Out</Text>
-            </Pressable>
-          ) : (
-            <Pressable
-              style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryPressed]}
-              onPress={() => router.push('/auth')}
-            >
-              <Text style={styles.primaryButtonText}>Open Sign In / Sign Up (Screen 1)</Text>
-            </Pressable>
-          )}
-        </View>
-
-        <View style={styles.roadmapCard}>
-          <Text style={styles.roadmapTitle}>Screen-by-Screen Migration Status</Text>
-          <Text style={styles.roadmapItem}>• Step 1: Expo + TypeScript + SecureStore API client — Ready</Text>
-          <Text style={styles.roadmapItem}>• Screen 1: Member Sign In / Registration — Ready</Text>
-          <Text style={styles.roadmapItemMuted}>• Screen 2: Recipe Catalog & Nutrition Modal — Next</Text>
-          <Text style={styles.roadmapItemMuted}>• Screen 3: Interactive Portion Builder — Planned</Text>
-          <Text style={styles.roadmapItemMuted}>• Screen 4 & 5: Box Checkout & Subscription Portal — Planned</Text>
-        </View>
+            <Text style={styles.authBannerCta}>Sign In</Text>
+          </Pressable>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.background,
+  safeArea: { flex: 1, backgroundColor: colors.background },
+  container: { padding: 16, gap: 16 },
+  flex: { flex: 1 },
+  topHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
   },
-  container: {
-    padding: 20,
-    gap: 16,
-  },
-  flex: {
-    flex: 1,
-  },
-  heroCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    padding: 20,
-  },
-  eyebrow: {
+  greetingEyebrow: {
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 1,
     color: colors.brand,
   },
-  headline: {
-    marginTop: 8,
+  greetingTitle: {
+    marginTop: 2,
     fontSize: 24,
     fontWeight: '700',
-    lineHeight: 30,
     color: colors.ink,
   },
-  copy: {
-    marginTop: 8,
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.inkMuted,
-  },
-  statusRow: {
-    marginTop: 14,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: colors.surfaceBorder,
-  },
-  statusBadge: {
+  introChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 5,
+    backgroundColor: colors.brandTint,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
   },
-  statusText: {
-    fontSize: 13,
-    fontWeight: '600',
+  introChipText: {
+    fontSize: 12,
+    fontWeight: '700',
     color: colors.brand,
   },
-  errorText: {
-    fontSize: 13,
-    color: colors.errorText,
+  feedingCard: {
+    backgroundColor: '#141A16',
+    borderRadius: 18,
+    padding: 18,
+    gap: 14,
   },
-  accountCard: {
+  feedingHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  feedingLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.9,
+    color: '#A7F3D0',
+  },
+  feedingTotal: {
+    marginTop: 4,
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  tempBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  tempBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#A7F3D0',
+  },
+  pouchSplitRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  pouchBox: {
+    flex: 1,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderRadius: 12,
+    padding: 12,
+  },
+  pouchIconRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  pouchLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.7,
+    color: '#D1D5DB',
+  },
+  pouchWeight: {
+    marginTop: 4,
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  feedingActionBtn: {
+    height: 42,
+    borderRadius: 10,
+    backgroundColor: '#F9FAF8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  feedingActionText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#141A16',
+  },
+  quickGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  quickTile: {
+    width: '48%',
     backgroundColor: colors.surface,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.surfaceBorder,
-    padding: 20,
-    gap: 16,
+    padding: 14,
+    gap: 4,
   },
-  accountHeader: {
+  quickIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 9,
+    backgroundColor: colors.brandTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  quickTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  quickSub: {
+    fontSize: 12,
+    color: colors.inkMuted,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  sectionTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  seeAll: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.brand,
+  },
+  carousel: {
+    gap: 12,
+  },
+  recipeCard: {
+    width: 210,
+    backgroundColor: colors.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.surfaceBorder,
+    overflow: 'hidden',
+  },
+  recipeImage: {
+    width: '100%',
+    height: 118,
+    backgroundColor: colors.surfaceMuted,
+  },
+  recipeInfo: {
+    padding: 12,
+    gap: 3,
+  },
+  recipeProtein: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.7,
+    color: colors.brand,
+  },
+  recipeName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  recipePrice: {
+    fontSize: 12,
+    color: colors.inkMuted,
+  },
+  authBanner: {
+    backgroundColor: colors.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.brand,
+    padding: 16,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  iconCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 10,
-    backgroundColor: colors.brandTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardTitle: {
-    fontSize: 16,
+  authBannerTitle: {
+    fontSize: 14,
     fontWeight: '700',
     color: colors.ink,
   },
-  cardSubtitle: {
+  authBannerSub: {
     marginTop: 2,
-    fontSize: 13,
+    fontSize: 12,
     color: colors.inkMuted,
   },
-  primaryButton: {
-    height: 46,
-    borderRadius: 10,
-    backgroundColor: colors.brand,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryPressed: {
-    backgroundColor: colors.brandDark,
-  },
-  primaryButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
-  outlineButton: {
-    height: 44,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.inputBorder,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  pressed: {
-    borderColor: colors.brand,
-  },
-  outlineButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.ink,
-  },
-  roadmapCard: {
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: 14,
-    padding: 18,
-    gap: 6,
-  },
-  roadmapTitle: {
-    fontSize: 14,
+  authBannerCta: {
+    fontSize: 13,
     fontWeight: '700',
-    color: colors.ink,
-    marginBottom: 4,
-  },
-  roadmapItem: {
-    fontSize: 13,
     color: colors.brand,
-    fontWeight: '600',
-  },
-  roadmapItemMuted: {
-    fontSize: 13,
-    color: colors.inkMuted,
   },
 });

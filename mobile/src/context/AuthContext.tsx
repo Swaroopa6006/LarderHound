@@ -9,6 +9,7 @@ interface AuthContextValue {
   isAdmin: boolean;
   login: (email: string, password: string) => Promise<User>;
   register: (name: string, email: string, password: string) => Promise<User>;
+  claimAdmin: (password: string) => Promise<User>;
   loginAdmin: (passcode: string) => Promise<User>;
   logout: () => Promise<void>;
 }
@@ -59,6 +60,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.user;
   }, []);
 
+  const claimAdmin = useCallback(async (password: string) => {
+    const res = await api.adminClaimPasscode(password);
+    await saveAuthToken(res.token);
+    setUser(res.user);
+    return res.user;
+  }, []);
+
   const loginAdmin = useCallback(async (passcode: string) => {
     const res = await api.adminLogin(passcode);
     await saveAuthToken(res.token);
@@ -80,6 +88,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAdmin: user?.role === 'admin',
         login,
         register,
+        claimAdmin,
         loginAdmin,
         logout,
       }}

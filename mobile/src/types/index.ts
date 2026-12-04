@@ -37,6 +37,13 @@ export interface Recipe {
   lifeStages: string[];
 }
 
+export interface BreedInfo {
+  name: string;
+  sizeClass: BreedSize;
+  metabolicFactor: number;
+  typicalWeightLbs: number;
+}
+
 export interface PortionConfigInput {
   dogName: string;
   breed: string;

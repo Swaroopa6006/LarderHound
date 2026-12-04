@@ -10,17 +10,21 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Eye, EyeOff, Lock, Mail, User as UserIcon } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../src/context/AuthContext';
+import { markOnboardingSeen } from '../src/lib/api';
 import { colors } from '../src/theme/colors';
 
 export default function AuthScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ mode?: string }>();
   const { login, register } = useAuth();
 
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register'>(
+    params.mode === 'register' ? 'register' : 'login'
+  );
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -51,6 +55,7 @@ export default function AuthScreen() {
       } else {
         await register(name.trim(), trimmedEmail, password);
       }
+      await markOnboardingSeen();
       if (router.canGoBack()) {
         router.back();
       } else {
@@ -68,6 +73,7 @@ export default function AuthScreen() {
     setSubmitting(true);
     try {
       await login('maya@larderandhound.com', 'HoundKitchen2026!');
+      await markOnboardingSeen();
       if (router.canGoBack()) {
         router.back();
       } else {

@@ -27,7 +27,31 @@ const rawAssetBase = (process.env.EXPO_PUBLIC_ASSET_BASE_URL || DEFAULT_ASSET_BA
 const ASSET_BASE = /^https?:\/\/.+/.test(rawAssetBase) ? rawAssetBase : DEFAULT_ASSET_BASE;
 
 const TOKEN_KEY = 'larder_hound_auth_token';
+const ONBOARDING_KEY = 'larder_hound_onboarding_seen';
 let memoryToken: string | null = null;
+let memoryOnboardingSeen = false;
+
+export async function hasSeenOnboarding(): Promise<boolean> {
+  if (memoryOnboardingSeen) return true;
+  if (Platform.OS === 'web') return memoryOnboardingSeen;
+  try {
+    const val = await SecureStore.getItemAsync(ONBOARDING_KEY);
+    memoryOnboardingSeen = val === '1';
+    return memoryOnboardingSeen;
+  } catch {
+    return memoryOnboardingSeen;
+  }
+}
+
+export async function markOnboardingSeen(): Promise<void> {
+  memoryOnboardingSeen = true;
+  if (Platform.OS === 'web') return;
+  try {
+    await SecureStore.setItemAsync(ONBOARDING_KEY, '1');
+  } catch {
+    // Non-fatal fallback
+  }
+}
 
 export function resolveRecipeImageUrl(imageUrl: string): string {
   const trimmed = (imageUrl || '').trim();
@@ -190,6 +214,10 @@ export const api = {
     return Array.isArray(res.dogs) ? res.dogs : [];
   },
 
+  async deleteDog(id: string): Promise<void> {
+    await apiFetch(`/api/dogs/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
   async listSubscriptions(): Promise<Subscription[]> {
     const res = await apiFetch<{ subscriptions?: Subscription[] }>('/api/subscriptions');
     return Array.isArray(res.subscriptions) ? res.subscriptions : [];
@@ -222,6 +250,25 @@ export const api = {
     );
   },
 
+  async updateSubscription(
+    id: string,
+    payload: {
+      action: 'pause' | 'resume' | 'cancel' | 'skip_next' | 'update_plan';
+      cadence?: 'weekly' | 'biweekly' | 'monthly';
+      planType?: 'full' | 'topper';
+      recipeSlugs?: string[];
+    }
+  ): Promise<Subscription> {
+    const res = await apiFetch<{ subscription: Subscription }>(
+      `/api/subscriptions/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
+    return res.subscription;
+  },
+
   async listOrders(): Promise<Order[]> {
     const res = await apiFetch<{ orders?: Order[] }>('/api/orders');
     return Array.isArray(res.orders) ? res.orders : [];
@@ -229,6 +276,13 @@ export const api = {
 
   async adminGetAuthStatus(): Promise<AdminAuthStatus> {
     return apiFetch<AdminAuthStatus>('/api/admin/auth/status');
+  },
+
+  async adminClaimPasscode(password: string): Promise<{ token: string; user: User }> {
+    return apiFetch<{ token: string; user: User }>('/api/admin/auth/claim', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    });
   },
 
   async adminLogin(passcode: string): Promise<{ token: string; user: User }> {
@@ -240,5 +294,54 @@ export const api = {
 
   async adminGetOverview(): Promise<AdminOverviewResponse> {
     return apiFetch<AdminOverviewResponse>('/api/admin/overview');
+  },
+
+  async adminUpdateOrderStatus(id: string, status: Order['status']): Promise<Order> {
+    const res = await apiFetch<{ order: Order }>(
+      `/api/admin/orders/${encodeURIComponent(id)}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }
+    );
+    return res.order;
+  },
+
+  async adminUpdateSubscription(
+    id: string,
+    payload: { status?: Subscription['status']; nextDeliveryDate?: string }
+  ): Promise<Subscription> {
+    const res = await apiFetch<{ subscription: Subscription }>(
+      `/api/admin/subscriptions/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
+    return res.subscription;
+  },
+
+  async adminCreateRecipe(payload: Omit<Recipe, '_id' | 'slug'>): Promise<Recipe> {
+    const res = await apiFetch<{ recipe: Recipe }>('/api/admin/recipes', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res.recipe;
+  },
+
+  async adminUpdateRecipe(
+    id: string,
+    payload: Partial<
+      Pick<Recipe, 'name' | 'tagline' | 'cookingTempC' | 'kcalPer100g' | 'pricePer100g' | 'dietaryTags'>
+    >
+  ): Promise<Recipe> {
+    const res = await apiFetch<{ recipe: Recipe }>(
+      `/api/admin/recipes/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
+    return res.recipe;
   },
 };
