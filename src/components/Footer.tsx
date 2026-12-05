@@ -1,3 +1,5 @@
+import { PWAInstallButton } from './PWAInstallPrompt.tsx';
+
 interface FooterProps {
   onNavigateSection: (sectionId: string) => void;
   onOpenPortal: () => void;
@@ -62,6 +64,7 @@ export function Footer({ onNavigateSection, onOpenPortal, onOpenAdmin }: FooterP
           >
             Kitchen Admin
           </button>
+          <PWAInstallButton variant="footer" />
           <span className="text-[#8A948C]">© {new Date().getFullYear()} Larder &amp; Hound</span>
         </nav>
       </div>

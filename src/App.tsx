@@ -7,6 +7,7 @@ import { Footer } from './components/Footer.tsx';
 import { HeroSection } from './components/HeroSection.tsx';
 import { Navbar } from './components/Navbar.tsx';
 import { PortionPlanner } from './components/PortionPlanner.tsx';
+import { OfflineIndicator, PWAInstallBanner } from './components/PWAInstallPrompt.tsx';
 import { RecipeCatalog } from './components/RecipeCatalog.tsx';
 import { SubscriptionPortal } from './components/SubscriptionPortal.tsx';
 import { AuthProvider, useAuth } from './context/AuthContext.tsx';
@@ -218,6 +219,9 @@ function AppShell() {
           // Order receipt is displayed directly in BoxDrawer and persisted in /api/orders
         }}
       />
+
+      <PWAInstallBanner />
+      <OfflineIndicator />
     </div>
   );
 }

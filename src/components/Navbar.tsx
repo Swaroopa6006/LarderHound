@@ -1,5 +1,6 @@
 import { ShoppingBag } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.tsx';
+import { PWAInstallButton } from './PWAInstallPrompt.tsx';
 
 interface NavbarProps {
   activeView: 'storefront' | 'portal' | 'admin';
@@ -105,12 +106,13 @@ export function Navbar({
           )}
         </nav>
 
-        {/* Zone 3: 1 Primary Action */}
-        <div className="flex items-center gap-3 shrink-0">
+        {/* Zone 3: Install + Primary Action */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <PWAInstallButton variant="navbar" />
           <button
             type="button"
             onClick={boxCount > 0 ? onOpenBox : () => onNavigateSection('portion-builder')}
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#1B4D3E] px-4 text-sm font-medium text-white transition-colors hover:bg-[#153D31] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B4D3E] focus-visible:ring-offset-2 whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#1B4D3E] px-3.5 sm:px-4 text-sm font-medium text-white transition-colors hover:bg-[#153D31] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B4D3E] focus-visible:ring-offset-2 whitespace-nowrap shrink-0 cursor-pointer"
           >
             {boxCount > 0 ? (
               <>
