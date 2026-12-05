@@ -1,0 +1,32 @@
+{
+  "cli": {
+    "version": ">= 12.0.0",
+    "appVersionSource": "local"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal"
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "https://larder-and-hound-api-znhi.onrender.com",
+        "EXPO_PUBLIC_ASSET_BASE_URL": "https://larder-hound.vercel.app"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "https://larder-and-hound-api-znhi.onrender.com",
+        "EXPO_PUBLIC_ASSET_BASE_URL": "https://larder-hound.vercel.app"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

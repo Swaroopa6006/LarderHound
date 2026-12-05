@@ -22,3 +22,15 @@ npx expo start -c
 ```
 
 Scan the QR code with **Expo Go** (SDK 58) on iOS or Android.
+
+## Build Shareable Android APK
+
+```bash
+cd mobile
+npm install -g eas-cli
+eas login
+eas build --platform android --profile preview
+```
+
+Once finished, EAS provides a download link for `Larder & Hound` `.apk` that teammates can install directly on Android devices.
+
