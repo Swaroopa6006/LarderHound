@@ -44,12 +44,22 @@ function detectIOS(): boolean {
   return isAppleMobile || isIPadOSDesktopMode;
 }
 
+function detectMobileDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+  const ua = window.navigator.userAgent.toLowerCase();
+  const isMobileUA = /android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini/.test(ua);
+  const isNarrowTouch =
+    window.navigator.maxTouchPoints > 0 && window.matchMedia('(max-width: 1024px)').matches;
+  return isMobileUA || isNarrowTouch;
+}
+
 export function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(
     () => globalDeferredPrompt
   );
   const [isInstalled, setIsInstalled] = useState<boolean>(() => detectStandalone());
   const [isIOS, setIsIOS] = useState<boolean>(() => detectIOS());
+  const [isMobile, setIsMobile] = useState<boolean>(() => detectMobileDevice());
   const [bannerDismissed, setBannerDismissed] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     try {
@@ -62,6 +72,7 @@ export function usePWAInstall() {
   useEffect(() => {
     setIsInstalled(detectStandalone());
     setIsIOS(detectIOS());
+    setIsMobile(detectMobileDevice());
     setDeferredPrompt(globalDeferredPrompt);
 
     const handlePromptChange = (nextPrompt: BeforeInstallPromptEvent | null) => {
@@ -118,7 +129,8 @@ export function usePWAInstall() {
     isInstallable: Boolean(deferredPrompt),
     isInstalled,
     isIOS,
-    canOfferInstall: !isInstalled && (Boolean(deferredPrompt) || isIOS),
+    isMobile,
+    canOfferInstall: !isInstalled && (Boolean(deferredPrompt) || isIOS || isMobile),
     bannerDismissed,
     dismissBanner,
     install,

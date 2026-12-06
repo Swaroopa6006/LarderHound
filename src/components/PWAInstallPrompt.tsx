@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { Download, PlusSquare, Share, Smartphone, WifiOff, X } from 'lucide-react';
+import { Download, MoreVertical, PlusSquare, Share, Smartphone, WifiOff, X } from 'lucide-react';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall.ts';
 
-interface IOSInstallModalProps {
+interface InstallGuideModalProps {
   open: boolean;
+  isIOS: boolean;
   onClose: () => void;
 }
 
-function IOSInstallModal({ open, onClose }: IOSInstallModalProps) {
+function InstallGuideModal({ open, isIOS, onClose }: InstallGuideModalProps) {
   if (!open) return null;
 
   return (
@@ -15,7 +16,7 @@ function IOSInstallModal({ open, onClose }: IOSInstallModalProps) {
       className="fixed inset-0 z-50 flex items-end justify-center bg-[#141A16]/55 p-4 backdrop-blur-xs sm:items-center"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="ios-install-title"
+      aria-labelledby="pwa-install-guide-title"
     >
       <div className="w-full max-w-sm rounded-2xl border border-[#E2E6DF] bg-[#F9FAF8] p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
@@ -27,12 +28,14 @@ function IOSInstallModal({ open, onClose }: IOSInstallModalProps) {
             />
             <div>
               <h3
-                id="ios-install-title"
+                id="pwa-install-guide-title"
                 className="font-display text-lg font-semibold text-[#141A16]"
               >
                 Install Larder &amp; Hound
               </h3>
-              <p className="text-xs text-[#525C54]">Add to your iPhone or iPad Home Screen</p>
+              <p className="text-xs text-[#525C54]">
+                {isIOS ? 'Add to your iPhone or iPad Home Screen' : 'Add to your Android Home Screen'}
+              </p>
             </div>
           </div>
           <button
@@ -45,42 +48,76 @@ function IOSInstallModal({ open, onClose }: IOSInstallModalProps) {
           </button>
         </div>
 
-        <ol className="mt-5 space-y-3 rounded-xl border border-[#E2E6DF] bg-white p-4 text-sm text-[#141A16]">
-          <li className="flex items-start gap-3">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#EBF2EE] text-xs font-semibold text-[#1B4D3E]">
-              1
-            </span>
-            <span className="leading-snug">
-              Tap the{' '}
-              <span className="inline-flex items-center gap-1 font-semibold text-[#1B4D3E]">
-                <Share className="h-3.5 w-3.5" aria-hidden="true" />
-                Share
-              </span>{' '}
-              icon in Safari&apos;s toolbar.
-            </span>
-          </li>
-          <li className="flex items-start gap-3">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#EBF2EE] text-xs font-semibold text-[#1B4D3E]">
-              2
-            </span>
-            <span className="leading-snug">
-              Scroll down and choose{' '}
-              <span className="inline-flex items-center gap-1 font-semibold text-[#1B4D3E]">
-                <PlusSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                Add to Home Screen
+        {isIOS ? (
+          <ol className="mt-5 space-y-3 rounded-xl border border-[#E2E6DF] bg-white p-4 text-sm text-[#141A16]">
+            <li className="flex items-start gap-3">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#EBF2EE] text-xs font-semibold text-[#1B4D3E]">
+                1
               </span>
-              .
-            </span>
-          </li>
-          <li className="flex items-start gap-3">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#EBF2EE] text-xs font-semibold text-[#1B4D3E]">
-              3
-            </span>
-            <span className="leading-snug">
-              Tap <strong>Add</strong> to launch Larder &amp; Hound full-screen like a native app.
-            </span>
-          </li>
-        </ol>
+              <span className="leading-snug">
+                Open this website in <strong>Safari</strong> and tap the{' '}
+                <span className="inline-flex items-center gap-1 font-semibold text-[#1B4D3E]">
+                  <Share className="h-3.5 w-3.5" aria-hidden="true" />
+                  Share
+                </span>{' '}
+                button.
+              </span>
+            </li>
+            <li className="flex items-start gap-3">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#EBF2EE] text-xs font-semibold text-[#1B4D3E]">
+                2
+              </span>
+              <span className="leading-snug">
+                Scroll down and tap{' '}
+                <span className="inline-flex items-center gap-1 font-semibold text-[#1B4D3E]">
+                  <PlusSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                  Add to Home Screen
+                </span>
+                .
+              </span>
+            </li>
+            <li className="flex items-start gap-3">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#EBF2EE] text-xs font-semibold text-[#1B4D3E]">
+                3
+              </span>
+              <span className="leading-snug">
+                Tap <strong>Add</strong> to launch Larder &amp; Hound full-screen without an app store.
+              </span>
+            </li>
+          </ol>
+        ) : (
+          <ol className="mt-5 space-y-3 rounded-xl border border-[#E2E6DF] bg-white p-4 text-sm text-[#141A16]">
+            <li className="flex items-start gap-3">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#EBF2EE] text-xs font-semibold text-[#1B4D3E]">
+                1
+              </span>
+              <span className="leading-snug">
+                If you are viewing inside an in-app browser, choose <strong>Open in Chrome</strong> first.
+              </span>
+            </li>
+            <li className="flex items-start gap-3">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#EBF2EE] text-xs font-semibold text-[#1B4D3E]">
+                2
+              </span>
+              <span className="leading-snug">
+                Tap the browser{' '}
+                <span className="inline-flex items-center gap-0.5 font-semibold text-[#1B4D3E]">
+                  <MoreVertical className="h-3.5 w-3.5" aria-hidden="true" />
+                  menu
+                </span>{' '}
+                in the top corner.
+              </span>
+            </li>
+            <li className="flex items-start gap-3">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#EBF2EE] text-xs font-semibold text-[#1B4D3E]">
+                3
+              </span>
+              <span className="leading-snug">
+                Tap <strong>Install app</strong> (or <strong>Add to Home screen</strong>) to install directly.
+              </span>
+            </li>
+          </ol>
+        )}
 
         <button
           type="button"
@@ -100,7 +137,7 @@ interface PWAInstallButtonProps {
 
 export function PWAInstallButton({ variant = 'navbar' }: PWAInstallButtonProps) {
   const { isInstallable, isInstalled, isIOS, canOfferInstall, install } = usePWAInstall();
-  const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
 
   if (isInstalled || !canOfferInstall) {
     return null;
@@ -108,9 +145,12 @@ export function PWAInstallButton({ variant = 'navbar' }: PWAInstallButtonProps) 
 
   const handleClick = async () => {
     if (isInstallable) {
-      await install();
-    } else if (isIOS) {
-      setShowIOSGuide(true);
+      const accepted = await install();
+      if (!accepted) {
+        return;
+      }
+    } else {
+      setShowGuide(true);
     }
   };
 
@@ -125,7 +165,7 @@ export function PWAInstallButton({ variant = 'navbar' }: PWAInstallButtonProps) 
           <Download className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Install App</span>
         </button>
-        <IOSInstallModal open={showIOSGuide} onClose={() => setShowIOSGuide(false)} />
+        <InstallGuideModal open={showGuide} isIOS={isIOS} onClose={() => setShowGuide(false)} />
       </>
     );
   }
@@ -140,7 +180,7 @@ export function PWAInstallButton({ variant = 'navbar' }: PWAInstallButtonProps) 
         <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>Install App</span>
       </button>
-      <IOSInstallModal open={showIOSGuide} onClose={() => setShowIOSGuide(false)} />
+      <InstallGuideModal open={showGuide} isIOS={isIOS} onClose={() => setShowGuide(false)} />
     </>
   );
 }
@@ -148,17 +188,17 @@ export function PWAInstallButton({ variant = 'navbar' }: PWAInstallButtonProps) 
 export function PWAInstallBanner() {
   const { isInstallable, isInstalled, isIOS, canOfferInstall, bannerDismissed, dismissBanner, install } =
     usePWAInstall();
-  const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
 
   if (isInstalled || !canOfferInstall || bannerDismissed) {
-    return <IOSInstallModal open={showIOSGuide} onClose={() => setShowIOSGuide(false)} />;
+    return <InstallGuideModal open={showGuide} isIOS={isIOS} onClose={() => setShowGuide(false)} />;
   }
 
   const handleInstall = async () => {
     if (isInstallable) {
       await install();
-    } else if (isIOS) {
-      setShowIOSGuide(true);
+    } else {
+      setShowGuide(true);
     }
   };
 
@@ -207,7 +247,7 @@ export function PWAInstallBanner() {
           </div>
         </div>
       </aside>
-      <IOSInstallModal open={showIOSGuide} onClose={() => setShowIOSGuide(false)} />
+      <InstallGuideModal open={showGuide} isIOS={isIOS} onClose={() => setShowGuide(false)} />
     </>
   );
 }
