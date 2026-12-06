@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ArrowRight, Utensils } from 'lucide-react';
+import { PWAInstallButton } from './PWAInstallPrompt.tsx';
 
 interface HeroSectionProps {
   onBuildPlan: () => void;
@@ -45,7 +46,7 @@ export function HeroSection({ onBuildPlan, onBrowseRecipes }: HeroSectionProps) 
               with zero fillers or guesswork.
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-5">
+            <div className="mt-8 flex flex-wrap items-center gap-4 sm:gap-5">
               <button
                 type="button"
                 onClick={onBuildPlan}
@@ -54,6 +55,7 @@ export function HeroSection({ onBuildPlan, onBrowseRecipes }: HeroSectionProps) 
                 <span>Calculate Daily Portion</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
+              <PWAInstallButton variant="hero" />
               <button
                 type="button"
                 onClick={onBrowseRecipes}

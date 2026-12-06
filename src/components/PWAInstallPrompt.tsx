@@ -132,7 +132,7 @@ function InstallGuideModal({ open, isIOS, onClose }: InstallGuideModalProps) {
 }
 
 interface PWAInstallButtonProps {
-  variant?: 'navbar' | 'footer';
+  variant?: 'navbar' | 'hero' | 'footer';
 }
 
 export function PWAInstallButton({ variant = 'navbar' }: PWAInstallButtonProps) {
@@ -153,6 +153,22 @@ export function PWAInstallButton({ variant = 'navbar' }: PWAInstallButtonProps) 
       setShowGuide(true);
     }
   };
+
+  if (variant === 'hero') {
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => void handleClick()}
+          className="inline-flex h-12 items-center gap-2 rounded-lg border border-[#1B4D3E]/30 bg-[#EBF2EE] px-4 text-sm font-semibold text-[#1B4D3E] transition-colors hover:bg-[#DDEAE3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B4D3E] focus-visible:ring-offset-2 whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Install App</span>
+        </button>
+        <InstallGuideModal open={showGuide} isIOS={isIOS} onClose={() => setShowGuide(false)} />
+      </>
+    );
+  }
 
   if (variant === 'footer') {
     return (
@@ -175,7 +191,7 @@ export function PWAInstallButton({ variant = 'navbar' }: PWAInstallButtonProps) 
       <button
         type="button"
         onClick={() => void handleClick()}
-        className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#1B4D3E]/25 bg-[#EBF2EE] px-3 text-sm font-semibold text-[#1B4D3E] transition-colors hover:bg-[#DDEAE3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B4D3E] focus-visible:ring-offset-2 whitespace-nowrap shrink-0 cursor-pointer"
+        className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#1B4D3E]/25 bg-[#EBF2EE] px-2.5 sm:px-3 text-xs sm:text-sm font-semibold text-[#1B4D3E] transition-colors hover:bg-[#DDEAE3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B4D3E] focus-visible:ring-offset-2 whitespace-nowrap shrink-0 cursor-pointer"
       >
         <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>Install App</span>

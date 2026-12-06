@@ -41,7 +41,7 @@ export default function IndexGate() {
 const styles = StyleSheet.create({
   loader: {
     flex: 1,
-    backgroundColor: '#141A16',
+    backgroundColor: '#0C1310',
     alignItems: 'center',
     justifyContent: 'center',
   },

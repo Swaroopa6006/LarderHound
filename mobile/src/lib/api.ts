@@ -27,7 +27,7 @@ const rawAssetBase = (process.env.EXPO_PUBLIC_ASSET_BASE_URL || DEFAULT_ASSET_BA
 const ASSET_BASE = /^https?:\/\/.+/.test(rawAssetBase) ? rawAssetBase : DEFAULT_ASSET_BASE;
 
 const TOKEN_KEY = 'larder_hound_auth_token';
-const ONBOARDING_KEY = 'larder_hound_onboarding_seen';
+const ONBOARDING_KEY = 'larder_hound_onboarding_v3';
 let memoryToken: string | null = null;
 let memoryOnboardingSeen = false;
 

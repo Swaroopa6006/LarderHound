@@ -1,137 +1,145 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Dimensions,
+  FlatList,
   Image,
   Modal,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import {
-  ArrowLeft,
   ArrowRight,
-  Check,
   ChefHat,
-  Heart,
+  Mail,
   PawPrint,
-  ShieldCheck,
+  Scale,
   Sparkles,
+  Truck,
+  UserPlus,
   X,
 } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../src/context/AuthContext';
-import { usePlan } from '../src/context/PlanContext';
 import { markOnboardingSeen, resolveRecipeImageUrl } from '../src/lib/api';
 import { colors } from '../src/theme/colors';
 
-interface SizePreset {
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+interface DeckSlide {
   id: string;
-  label: string;
-  range: string;
-  dailyGuide: string;
-  weight: number;
-  breed: string;
+  tag: string;
+  title: string;
+  subtitle: string;
+  leftCard: {
+    image: string;
+    label: string;
+    value: string;
+  };
+  rightCard: {
+    image: string;
+    label: string;
+    value: string;
+  };
+  floatingChip: string;
+  icon: 'chef' | 'scale' | 'truck';
 }
 
-const SIZE_PRESETS: SizePreset[] = [
+const SLIDES: DeckSlide[] = [
   {
-    id: 'small',
-    label: 'Small Breed',
-    range: 'Up to 20 lbs',
-    dailyGuide: '~280g / day',
-    weight: 16,
-    breed: 'Cavalier King Charles',
+    id: 'kitchen',
+    tag: 'FRESH KITCHEN',
+    title: 'Real cooked bowls,\nmade for your dog.',
+    subtitle:
+      'Small-batch human-grade turkey, wild salmon, beef, and lamb steamed gently at 82°C.',
+    leftCard: {
+      image: '/src/assets/images/hero_fresh_pet_meal_1796122106542.jpg',
+      label: 'GENTLY STEAMED',
+      value: '82°C Fresh',
+    },
+    rightCard: {
+      image: '/src/assets/images/recipe_turkey_sweet_potato_1796122106890.jpg',
+      label: 'WHOLE CUTS',
+      value: 'Zero Fillers',
+    },
+    floatingChip: 'USDA-Inspected Kitchens',
+    icon: 'chef',
   },
   {
-    id: 'medium',
-    label: 'Medium Breed',
-    range: '21 – 45 lbs',
-    dailyGuide: '~540g / day',
-    weight: 34,
-    breed: 'Australian Shepherd',
+    id: 'portions',
+    tag: 'SMART PORTIONS',
+    title: 'Calibrated to breed,\nweight & energy.',
+    subtitle:
+      'Every daily ration is measured to the gram and split cleanly into ready-to-serve AM & PM pouches.',
+    leftCard: {
+      image: '/src/assets/images/recipe_salmon_quinoa_1796122106844.jpg',
+      label: 'AM / PM SPLIT',
+      value: '465g × 2',
+    },
+    rightCard: {
+      image: '/src/assets/images/recipe_beef_pumpkin_1796122107042.jpg',
+      label: 'DAILY TARGET',
+      value: '1,345 kcal',
+    },
+    floatingChip: '30+ Breed Factors Built In',
+    icon: 'scale',
   },
   {
-    id: 'large',
-    label: 'Large Breed',
-    range: '46 – 80 lbs',
-    dailyGuide: '~930g / day',
-    weight: 62,
-    breed: 'Golden Retriever',
-  },
-  {
-    id: 'giant',
-    label: 'Giant Breed',
-    range: '81+ lbs',
-    dailyGuide: '~1,280g / day',
-    weight: 95,
-    breed: 'Bernese Mountain Dog',
-  },
-];
-
-const PROTEIN_PICKS = [
-  {
-    slug: 'pasture-turkey-sweet-potato',
-    title: 'Pasture Turkey',
-    note: 'Sweet potato & kale',
-    image: '/src/assets/images/recipe_turkey_sweet_potato_1796122106890.jpg',
-  },
-  {
-    slug: 'wild-salmon-quinoa',
-    title: 'Wild Salmon',
-    note: 'Quinoa & omega greens',
-    image: '/src/assets/images/recipe_salmon_quinoa_1796122106844.jpg',
-  },
-  {
-    slug: 'grass-fed-beef-pumpkin',
-    title: 'Grass-Fed Beef',
-    note: 'Roasted pumpkin & kelp',
-    image: '/src/assets/images/recipe_beef_pumpkin_1796122107042.jpg',
-  },
-  {
-    slug: 'meadow-lamb-zucchini',
-    title: 'Meadow Lamb',
-    note: 'Zucchini & chia grain',
-    image: '/src/assets/images/recipe_lamb_zucchini_1796122107934.jpg',
+    id: 'control',
+    tag: 'CHILLED BOX',
+    title: 'Delivered cold,\nmanaged in one tap.',
+    subtitle:
+      'Pause weeks, swap recipes anytime, and track every insulated delivery right from your phone.',
+    leftCard: {
+      image: '/src/assets/images/recipe_lamb_zucchini_1796122107934.jpg',
+      label: 'COLD-CHAIN',
+      value: '0–4°C Pack',
+    },
+    rightCard: {
+      image: '/src/assets/images/hero_fresh_pet_meal_1796122106542.jpg',
+      label: 'SUBSCRIPTION',
+      value: 'Skip Anytime',
+    },
+    floatingChip: 'Free Shipping on $75+ Boxes',
+    icon: 'truck',
   },
 ];
-
-const TOTAL_STEPS = 3;
 
 export default function OnboardingScreen() {
   const router = useRouter();
   const { login } = useAuth();
-  const { plannerConfig, setPlannerConfig, toggleRecipeSlug } = usePlan();
+  const listRef = useRef<FlatList<DeckSlide>>(null);
 
-  const [step, setStep] = useState(0);
-  const [selectedSizeId, setSelectedSizeId] = useState<string>('large');
+  const [activeIndex, setActiveIndex] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
   const [demoError, setDemoError] = useState<string | null>(null);
 
-  const handleSelectSize = (preset: SizePreset) => {
-    setSelectedSizeId(preset.id);
-    setPlannerConfig((prev) => ({
-      ...prev,
-      weight: preset.weight,
-      weightUnit: 'lbs',
-      breed: preset.breed,
-    }));
+  const handleScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const idx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+    if (!Number.isNaN(idx)) {
+      setActiveIndex(Math.max(0, Math.min(SLIDES.length - 1, idx)));
+    }
   };
 
-  const enterApp = async () => {
+  const handlePrimaryPress = () => {
+    if (activeIndex < SLIDES.length - 1) {
+      listRef.current?.scrollToIndex({ index: activeIndex + 1, animated: true });
+    } else {
+      setSheetOpen(true);
+    }
+  };
+
+  const enterAsGuest = async () => {
     await markOnboardingSeen();
     setSheetOpen(false);
     router.replace('/(tabs)');
-  };
-
-  const openBuilder = async () => {
-    await markOnboardingSeen();
-    setSheetOpen(false);
-    router.replace('/(tabs)/builder');
   };
 
   const openAuth = async (mode: 'login' | 'register') => {
@@ -155,270 +163,122 @@ export default function OnboardingScreen() {
     }
   };
 
-  const handleNext = () => {
-    if (step < TOTAL_STEPS - 1) {
-      setStep((s) => s + 1);
-    } else {
-      setSheetOpen(true);
-    }
-  };
-
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      {/* Top Progress Header */}
-      <View style={styles.topHeader}>
-        <View style={styles.headerLeft}>
-          {step > 0 ? (
-            <Pressable
-              onPress={() => setStep((s) => Math.max(0, s - 1))}
-              style={styles.backIconBtn}
-              accessibilityLabel="Previous step"
-            >
-              <ArrowLeft size={18} color={colors.ink} />
-            </Pressable>
-          ) : (
-            <View style={styles.brandMark}>
-              <PawPrint size={15} color="#FFFFFF" />
-            </View>
-          )}
-          <Text style={styles.stepBadge}>
-            STEP {step + 1} OF {TOTAL_STEPS}
-          </Text>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      <StatusBar style="light" />
+
+      {/* Ambient Botanical Backdrop Halo */}
+      <View pointerEvents="none" style={styles.haloTop} />
+      <View pointerEvents="none" style={styles.haloAccent} />
+
+      {/* Minimal Header */}
+      <View style={styles.topBar}>
+        <View style={styles.brandBadge}>
+          <View style={styles.brandIconWrap}>
+            <PawPrint size={14} color="#0C1310" />
+          </View>
+          <Text style={styles.brandTitle}>Larder &amp; Hound</Text>
         </View>
 
-        <Pressable onPress={() => void enterApp()} style={styles.skipPill}>
+        <Pressable onPress={() => void enterAsGuest()} style={styles.skipBtn}>
           <Text style={styles.skipText}>Skip</Text>
         </Pressable>
       </View>
 
-      {/* Segmented Step Progress Bar */}
-      <View style={styles.progressTrackRow}>
-        {[0, 1, 2].map((idx) => (
-          <View
-            key={idx}
-            style={[
-              styles.progressSegment,
-              idx <= step ? styles.progressSegmentActive : styles.progressSegmentIdle,
-            ]}
-          />
-        ))}
-      </View>
+      {/* Swipeable Visual Deck */}
+      <FlatList
+        ref={listRef}
+        data={SLIDES}
+        keyExtractor={(item) => item.id}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={handleScrollEnd}
+        renderItem={({ item }) => (
+          <View style={[styles.slide, { width: SCREEN_WIDTH }]}>
+            {/* Tilted Layered Card Collage */}
+            <View style={styles.deckStage}>
+              <View style={styles.deckRing} />
 
-      {/* Main Step Content */}
-      <ScrollView
-        contentContainerStyle={styles.scrollBody}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        {step === 0 && (
-          <View style={styles.stepContainer}>
-            <View style={styles.heroCard}>
-              <Image
-                source={{
-                  uri: resolveRecipeImageUrl(
-                    '/src/assets/images/hero_fresh_pet_meal_1796122106542.jpg'
-                  ),
-                }}
-                style={styles.heroImage}
-                resizeMode="cover"
-              />
-              <View style={styles.heroOverlayTag}>
-                <Sparkles size={13} color={colors.brand} />
-                <Text style={styles.heroOverlayText}>Fresh Human-Grade Kitchen</Text>
+              {/* Left Back Tilted Card */}
+              <View style={[styles.tiltedCard, styles.leftTiltedCard]}>
+                <Image
+                  source={{ uri: resolveRecipeImageUrl(item.leftCard.image) }}
+                  style={styles.cardPhoto}
+                  resizeMode="cover"
+                />
+                <View style={styles.cardCaption}>
+                  <Text style={styles.cardCaptionLabel}>{item.leftCard.label}</Text>
+                  <Text style={styles.cardCaptionValue}>{item.leftCard.value}</Text>
+                </View>
+              </View>
+
+              {/* Right Front Tilted Card */}
+              <View style={[styles.tiltedCard, styles.rightTiltedCard]}>
+                <Image
+                  source={{ uri: resolveRecipeImageUrl(item.rightCard.image) }}
+                  style={styles.cardPhoto}
+                  resizeMode="cover"
+                />
+                <View style={styles.cardCaptionLight}>
+                  <Text style={styles.cardCaptionLabelDark}>{item.rightCard.label}</Text>
+                  <Text style={styles.cardCaptionValueDark}>{item.rightCard.value}</Text>
+                </View>
+              </View>
+
+              {/* Floating Trust Pill */}
+              <View style={styles.floatingChip}>
+                {item.icon === 'chef' ? (
+                  <ChefHat size={14} color="#34D399" />
+                ) : item.icon === 'scale' ? (
+                  <Scale size={14} color="#34D399" />
+                ) : (
+                  <Truck size={14} color="#34D399" />
+                )}
+                <Text style={styles.floatingChipText}>{item.floatingChip}</Text>
               </View>
             </View>
 
-            <View style={styles.titleBlock}>
-              <Text style={styles.kicker}>LARDER &amp; HOUND MOBILE</Text>
-              <Text style={styles.title}>Real bowls, tailored to your dog.</Text>
-              <Text style={styles.subtitle}>
-                Vet-calibrated AM &amp; PM pouches cooked gently at 82°C and chilled straight to
-                your doorstep.
-              </Text>
-            </View>
-
-            <View style={styles.benefitList}>
-              <View style={styles.benefitItem}>
-                <View style={styles.benefitIconBox}>
-                  <ChefHat size={18} color={colors.brand} />
-                </View>
-                <View style={styles.benefitTextCol}>
-                  <Text style={styles.benefitTitle}>Whole-Cut Small Batches</Text>
-                  <Text style={styles.benefitDesc}>
-                    100% USDA-inspected pasture meats and whole garden produce.
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.benefitItem}>
-                <View style={styles.benefitIconBox}>
-                  <Heart size={18} color={colors.brand} />
-                </View>
-                <View style={styles.benefitTextCol}>
-                  <Text style={styles.benefitTitle}>Breed-Calibrated Grams</Text>
-                  <Text style={styles.benefitDesc}>
-                    Exact calorie targets split cleanly into ready-to-serve pouches.
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.benefitItem}>
-                <View style={styles.benefitIconBox}>
-                  <ShieldCheck size={18} color={colors.brand} />
-                </View>
-                <View style={styles.benefitTextCol}>
-                  <Text style={styles.benefitTitle}>One-Tap Box Control</Text>
-                  <Text style={styles.benefitDesc}>
-                    Pause, skip weeks, or swap proteins anytime from your phone.
-                  </Text>
-                </View>
-              </View>
+            {/* Clean Editorial Copy */}
+            <View style={styles.copySection}>
+              <Text style={styles.slideTag}>{item.tag}</Text>
+              <Text style={styles.headline}>{item.title}</Text>
+              <Text style={styles.subtitle}>{item.subtitle}</Text>
             </View>
           </View>
         )}
+      />
 
-        {step === 1 && (
-          <View style={styles.stepContainer}>
-            <View style={styles.titleBlock}>
-              <Text style={styles.kicker}>QUICK PERSONALIZATION</Text>
-              <Text style={styles.title}>Who are we cooking for?</Text>
-              <Text style={styles.subtitle}>
-                Set your dog&apos;s name and build size below—we&apos;ll prefill your daily portion
-                hub automatically.
-              </Text>
-            </View>
-
-            <View style={styles.inputCard}>
-              <Text style={styles.inputLabel}>DOG&apos;S NAME</Text>
-              <TextInput
-                value={plannerConfig.dogName}
-                onChangeText={(text) =>
-                  setPlannerConfig((prev) => ({ ...prev, dogName: text }))
-                }
-                placeholder="e.g. Barnaby"
-                placeholderTextColor={colors.inkSubtle}
-                style={styles.nameInput}
-              />
-            </View>
-
-            <View>
-              <Text style={styles.sectionLabel}>SELECT SIZE PROFILE</Text>
-              <View style={styles.sizeGrid}>
-                {SIZE_PRESETS.map((preset) => {
-                  const active = selectedSizeId === preset.id;
-                  return (
-                    <Pressable
-                      key={preset.id}
-                      onPress={() => handleSelectSize(preset)}
-                      style={[styles.sizeCard, active && styles.sizeCardActive]}
-                    >
-                      <View style={styles.sizeCardTop}>
-                        <Text style={[styles.sizeTitle, active && styles.sizeTitleActive]}>
-                          {preset.label}
-                        </Text>
-                        {active && (
-                          <View style={styles.checkBadge}>
-                            <Check size={12} color="#FFFFFF" />
-                          </View>
-                        )}
-                      </View>
-                      <Text style={styles.sizeRange}>{preset.range}</Text>
-                      <View style={[styles.guidePill, active && styles.guidePillActive]}>
-                        <Text style={[styles.guideText, active && styles.guideTextActive]}>
-                          {preset.dailyGuide}
-                        </Text>
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-          </View>
-        )}
-
-        {step === 2 && (
-          <View style={styles.stepContainer}>
-            <View style={styles.titleBlock}>
-              <Text style={styles.kicker}>CURATE FIRST BOX</Text>
-              <Text style={styles.title}>
-                Pick {plannerConfig.dogName.trim() || 'your dog'}&apos;s favorites
-              </Text>
-              <Text style={styles.subtitle}>
-                Select up to 3 gently cooked recipes to rotate in your upcoming chilled box.
-              </Text>
-            </View>
-
-            <View style={styles.recipeGrid}>
-              {PROTEIN_PICKS.map((recipe) => {
-                const selected = plannerConfig.selectedRecipeSlugs.includes(recipe.slug);
-                return (
-                  <Pressable
-                    key={recipe.slug}
-                    onPress={() => toggleRecipeSlug(recipe.slug)}
-                    style={[styles.recipePickCard, selected && styles.recipePickCardActive]}
-                  >
-                    <Image
-                      source={{ uri: resolveRecipeImageUrl(recipe.image) }}
-                      style={styles.recipeThumb}
-                      resizeMode="cover"
-                    />
-                    {selected && (
-                      <View style={styles.recipeSelectedPin}>
-                        <Check size={13} color="#FFFFFF" />
-                      </View>
-                    )}
-                    <View style={styles.recipePickBody}>
-                      <Text style={styles.recipePickTitle} numberOfLines={1}>
-                        {recipe.title}
-                      </Text>
-                      <Text style={styles.recipePickNote} numberOfLines={1}>
-                        {recipe.note}
-                      </Text>
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <View style={styles.summaryStrip}>
-              <Text style={styles.summaryText}>
-                Ready for{' '}
-                <Text style={styles.summaryStrong}>
-                  {plannerConfig.dogName.trim() || 'your dog'}
-                </Text>{' '}
-                ({plannerConfig.weight} {plannerConfig.weightUnit}) ·{' '}
-                {plannerConfig.selectedRecipeSlugs.length} recipe
-                {plannerConfig.selectedRecipeSlugs.length === 1 ? '' : 's'} selected
-              </Text>
-            </View>
-          </View>
-        )}
-      </ScrollView>
-
-      {/* Bottom Sticky Navigation */}
+      {/* Footer Actions */}
       <View style={styles.footer}>
+        <View style={styles.dotsRow}>
+          {SLIDES.map((s, idx) => (
+            <Pressable
+              key={s.id}
+              onPress={() => listRef.current?.scrollToIndex({ index: idx, animated: true })}
+              style={[styles.dot, idx === activeIndex && styles.dotActive]}
+            />
+          ))}
+        </View>
+
         <Pressable
-          style={({ pressed }) => [styles.primaryBtn, pressed && styles.primaryBtnPressed]}
-          onPress={handleNext}
+          style={({ pressed }) => [styles.getStartedBtn, pressed && styles.getStartedBtnPressed]}
+          onPress={handlePrimaryPress}
         >
-          <Text style={styles.primaryBtnText}>
-            {step === 0
-              ? 'Personalize Dog Profile'
-              : step === 1
-                ? 'Choose Fresh Recipes'
-                : 'Finish & Start Exploring'}
+          <Text style={styles.getStartedText}>
+            {activeIndex === SLIDES.length - 1 ? 'Get Started' : 'Continue'}
           </Text>
-          <ArrowRight size={18} color="#FFFFFF" />
+          <ArrowRight size={18} color="#0C1310" />
         </Pressable>
 
-        <Pressable onPress={() => setSheetOpen(true)} style={styles.signInRow}>
-          <Text style={styles.signInPrompt}>
-            Already have a box? <Text style={styles.signInAccent}>Sign In or Try Demo</Text>
+        <Pressable onPress={() => setSheetOpen(true)} style={styles.signInLink}>
+          <Text style={styles.signInMuted}>
+            Already have an account? <Text style={styles.signInBold}>Sign In</Text>
           </Text>
         </Pressable>
       </View>
 
-      {/* Account & Entry Bottom Sheet */}
+      {/* Slide-up Bright Action Sheet */}
       <Modal
         visible={sheetOpen}
         transparent
@@ -430,13 +290,9 @@ export default function OnboardingScreen() {
           <View style={styles.sheetCard}>
             <View style={styles.sheetHandle} />
             <View style={styles.sheetHeader}>
-              <View style={styles.sheetTitleWrap}>
-                <Text style={styles.sheetEyebrow}>WELCOME TO LARDER &amp; HOUND</Text>
-                <Text style={styles.sheetTitle}>
-                  {plannerConfig.dogName.trim()
-                    ? `${plannerConfig.dogName.trim()}'s Kitchen Plan is Ready`
-                    : 'Choose how to continue'}
-                </Text>
+              <View>
+                <Text style={styles.sheetEyebrow}>GET STARTED</Text>
+                <Text style={styles.sheetTitle}>Sign in or explore fresh bowls</Text>
               </View>
               <Pressable onPress={() => setSheetOpen(false)} style={styles.sheetClose}>
                 <X size={18} color={colors.inkMuted} />
@@ -449,18 +305,20 @@ export default function OnboardingScreen() {
               </View>
             )}
 
-            <Pressable style={styles.sheetPrimaryBtn} onPress={() => void openBuilder()}>
-              <Text style={styles.sheetPrimaryText}>
-                Calculate {plannerConfig.dogName.trim() || 'Dog'}&apos;s Exact Portions
-              </Text>
+            <Pressable
+              style={styles.sheetPrimaryBtn}
+              onPress={() => void openAuth('register')}
+            >
+              <UserPlus size={18} color="#FFFFFF" />
+              <Text style={styles.sheetPrimaryText}>Create Member Account</Text>
             </Pressable>
 
-            <Pressable style={styles.sheetSecondaryBtn} onPress={() => void openAuth('register')}>
-              <Text style={styles.sheetSecondaryText}>Create Member Account</Text>
-            </Pressable>
-
-            <Pressable style={styles.sheetSecondaryBtn} onPress={() => void openAuth('login')}>
-              <Text style={styles.sheetSecondaryText}>Sign In with Email</Text>
+            <Pressable
+              style={styles.sheetSecondaryBtn}
+              onPress={() => void openAuth('login')}
+            >
+              <Mail size={17} color={colors.ink} />
+              <Text style={styles.sheetSecondaryText}>Continue with Email</Text>
             </Pressable>
 
             <Pressable
@@ -471,14 +329,17 @@ export default function OnboardingScreen() {
               {demoLoading ? (
                 <ActivityIndicator color={colors.brand} />
               ) : (
-                <Text style={styles.sheetDemoText}>
-                  Try Live Demo Member (Maya &amp; Barnaby)
-                </Text>
+                <>
+                  <Sparkles size={16} color={colors.brand} />
+                  <Text style={styles.sheetDemoText}>
+                    Try Live Demo (Maya &amp; Barnaby)
+                  </Text>
+                </>
               )}
             </Pressable>
 
-            <Pressable style={styles.guestLink} onPress={() => void enterApp()}>
-              <Text style={styles.guestLinkText}>Go to Daily Feeding Hub</Text>
+            <Pressable style={styles.guestBtn} onPress={() => void enterAsGuest()}>
+              <Text style={styles.guestBtnText}>Browse Recipes Without Account</Text>
             </Pressable>
           </View>
         </View>
@@ -488,404 +349,278 @@ export default function OnboardingScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
+  container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: '#0C1310',
+    position: 'relative',
   },
-  topHeader: {
+  haloTop: {
+    position: 'absolute',
+    top: -110,
+    left: -60,
+    width: 340,
+    height: 340,
+    borderRadius: 170,
+    backgroundColor: 'rgba(27, 77, 62, 0.45)',
+  },
+  haloAccent: {
+    position: 'absolute',
+    top: 120,
+    right: -90,
+    width: 240,
+    height: 240,
+    borderRadius: 120,
+    backgroundColor: 'rgba(52, 211, 153, 0.10)',
+  },
+  topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 10,
+    paddingHorizontal: 22,
+    paddingTop: 10,
+    paddingBottom: 8,
   },
-  headerLeft: {
+  brandBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 9,
   },
-  brandMark: {
-    width: 30,
-    height: 30,
+  brandIconWrap: {
+    width: 28,
+    height: 28,
     borderRadius: 9,
-    backgroundColor: colors.brand,
+    backgroundColor: '#A7F3D0',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backIconBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepBadge: {
-    fontSize: 11,
+  brandTitle: {
+    fontSize: 16,
     fontWeight: '700',
-    letterSpacing: 1,
-    color: colors.inkMuted,
+    color: '#F9FAF8',
+    letterSpacing: -0.2,
   },
-  skipPill: {
+  skipBtn: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: colors.surfaceMuted,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.08)',
   },
   skipText: {
     fontSize: 13,
     fontWeight: '600',
-    color: colors.inkMuted,
+    color: '#D1D5DB',
   },
-  progressTrackRow: {
-    flexDirection: 'row',
-    gap: 6,
-    paddingHorizontal: 20,
-    marginBottom: 10,
-  },
-  progressSegment: {
+  slide: {
     flex: 1,
-    height: 4,
-    borderRadius: 2,
-  },
-  progressSegmentActive: {
-    backgroundColor: colors.brand,
-  },
-  progressSegmentIdle: {
-    backgroundColor: colors.surfaceBorder,
-  },
-  scrollBody: {
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 24,
-  },
-  stepContainer: {
-    gap: 18,
-  },
-  heroCard: {
-    height: 220,
-    borderRadius: 20,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    backgroundColor: colors.surfaceMuted,
-    position: 'relative',
-  },
-  heroImage: {
-    width: '100%',
-    height: '100%',
-  },
-  heroOverlayTag: {
-    position: 'absolute',
-    left: 12,
-    bottom: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(249, 250, 248, 0.94)',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  heroOverlayText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.brand,
-  },
-  titleBlock: {
-    gap: 6,
-  },
-  kicker: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.1,
-    color: colors.brand,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    lineHeight: 33,
-    color: colors.ink,
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.inkMuted,
-  },
-  benefitList: {
-    gap: 10,
-  },
-  benefitItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    borderRadius: 14,
-    padding: 12,
-  },
-  benefitIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: colors.brandTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  benefitTextCol: {
-    flex: 1,
-    gap: 2,
-  },
-  benefitTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.ink,
-  },
-  benefitDesc: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.inkMuted,
-  },
-  inputCard: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    borderRadius: 16,
-    padding: 14,
-    gap: 8,
-  },
-  inputLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.9,
-    color: colors.inkMuted,
-  },
-  nameInput: {
-    height: 46,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.inputBorder,
-    backgroundColor: colors.background,
-    paddingHorizontal: 14,
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.ink,
-  },
-  sectionLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.9,
-    color: colors.inkMuted,
-    marginBottom: 10,
-  },
-  sizeGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  sizeCard: {
-    width: '48%',
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.surfaceBorder,
-    borderRadius: 16,
-    padding: 14,
-    gap: 6,
-  },
-  sizeCardActive: {
-    borderColor: colors.brand,
-    backgroundColor: 'rgba(27, 77, 62, 0.05)',
-  },
-  sizeCardTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    paddingHorizontal: 24,
     justifyContent: 'space-between',
-    gap: 6,
+    paddingTop: 18,
+    paddingBottom: 14,
   },
-  sizeTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.ink,
-    flex: 1,
-  },
-  sizeTitleActive: {
-    color: colors.brand,
-  },
-  checkBadge: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: colors.brand,
+  deckStage: {
+    height: 295,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  sizeRange: {
-    fontSize: 12,
-    color: colors.inkMuted,
-  },
-  guidePill: {
-    alignSelf: 'flex-start',
-    marginTop: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    backgroundColor: colors.surfaceMuted,
-  },
-  guidePillActive: {
-    backgroundColor: colors.brandTint,
-  },
-  guideText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.inkMuted,
-  },
-  guideTextActive: {
-    color: colors.brand,
-  },
-  recipeGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  recipePickCard: {
-    width: '48%',
-    borderRadius: 16,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: colors.surfaceBorder,
-    backgroundColor: colors.surface,
     position: 'relative',
   },
-  recipePickCardActive: {
-    borderColor: colors.brand,
-  },
-  recipeThumb: {
-    width: '100%',
-    height: 116,
-    backgroundColor: colors.surfaceMuted,
-  },
-  recipeSelectedPin: {
+  deckRing: {
     position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: colors.brand,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 250,
+    height: 250,
+    borderRadius: 125,
+    borderWidth: 1,
+    borderColor: 'rgba(167, 243, 208, 0.16)',
+    backgroundColor: 'rgba(27, 77, 62, 0.22)',
   },
-  recipePickBody: {
-    padding: 10,
+  tiltedCard: {
+    position: 'absolute',
+    width: 172,
+    borderRadius: 18,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: '#16221D',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.36,
+    shadowRadius: 18,
+    elevation: 8,
+  },
+  leftTiltedCard: {
+    left: 12,
+    top: 24,
+    transform: [{ rotate: '-7deg' }],
+  },
+  rightTiltedCard: {
+    right: 12,
+    top: 50,
+    transform: [{ rotate: '6deg' }],
+    backgroundColor: '#F9FAF8',
+  },
+  cardPhoto: {
+    width: '100%',
+    height: 124,
+    backgroundColor: '#1F332B',
+  },
+  cardCaption: {
+    paddingHorizontal: 11,
+    paddingVertical: 9,
     gap: 2,
   },
-  recipePickTitle: {
+  cardCaptionLabel: {
+    fontSize: 9,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    color: '#6EE7B7',
+  },
+  cardCaptionValue: {
     fontSize: 14,
-    fontWeight: '700',
-    color: colors.ink,
-  },
-  recipePickNote: {
-    fontSize: 12,
-    color: colors.inkMuted,
-  },
-  summaryStrip: {
-    backgroundColor: colors.brandTint,
-    borderRadius: 12,
-    padding: 12,
-    alignItems: 'center',
-  },
-  summaryText: {
-    fontSize: 13,
-    color: colors.brand,
-    textAlign: 'center',
-  },
-  summaryStrong: {
-    fontWeight: '700',
-  },
-  footer: {
-    borderTopWidth: 1,
-    borderTopColor: colors.surfaceBorder,
-    backgroundColor: colors.surface,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 14,
-    gap: 10,
-  },
-  primaryBtn: {
-    height: 52,
-    borderRadius: 14,
-    backgroundColor: colors.brand,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  primaryBtnPressed: {
-    backgroundColor: colors.brandDark,
-  },
-  primaryBtnText: {
-    fontSize: 15,
     fontWeight: '700',
     color: '#FFFFFF',
   },
-  signInRow: {
-    alignItems: 'center',
-    paddingVertical: 2,
+  cardCaptionLight: {
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    gap: 2,
+    backgroundColor: '#F9FAF8',
   },
-  signInPrompt: {
-    fontSize: 13,
-    color: colors.inkMuted,
-  },
-  signInAccent: {
+  cardCaptionLabelDark: {
+    fontSize: 9,
     fontWeight: '700',
+    letterSpacing: 0.8,
     color: colors.brand,
+  },
+  cardCaptionValueDark: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  floatingChip: {
+    position: 'absolute',
+    bottom: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: 'rgba(12, 19, 16, 0.9)',
+    borderWidth: 1,
+    borderColor: 'rgba(52, 211, 153, 0.35)',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+  floatingChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#ECFDF5',
+  },
+  copySection: {
+    gap: 10,
+  },
+  slideTag: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1.4,
+    color: '#34D399',
+  },
+  headline: {
+    fontSize: 31,
+    fontWeight: '700',
+    lineHeight: 37,
+    color: '#FFFFFF',
+  },
+  subtitle: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: '#B6C2BA',
+  },
+  footer: {
+    paddingHorizontal: 24,
+    paddingTop: 8,
+    paddingBottom: 16,
+    gap: 14,
+  },
+  dotsRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+  },
+  dotActive: {
+    width: 26,
+    backgroundColor: '#34D399',
+  },
+  getStartedBtn: {
+    height: 54,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  getStartedBtnPressed: {
+    backgroundColor: '#E5E7EB',
+  },
+  getStartedText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0C1310',
+  },
+  signInLink: {
+    alignItems: 'center',
+    paddingVertical: 4,
+  },
+  signInMuted: {
+    fontSize: 13,
+    color: '#9CA3AF',
+  },
+  signInBold: {
+    color: '#34D399',
+    fontWeight: '700',
   },
   sheetOverlay: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(20, 26, 22, 0.48)',
+    backgroundColor: 'rgba(0, 0, 0, 0.56)',
   },
   sheetBackdrop: {
     flex: 1,
   },
   sheetCard: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
     padding: 22,
-    paddingBottom: 30,
-    gap: 10,
+    paddingBottom: 32,
+    gap: 11,
   },
   sheetHandle: {
     alignSelf: 'center',
-    width: 40,
+    width: 42,
     height: 4,
     borderRadius: 2,
-    backgroundColor: colors.inputBorder,
-    marginBottom: 6,
+    backgroundColor: '#D5DBD1',
+    marginBottom: 4,
   },
   sheetHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    gap: 12,
     marginBottom: 4,
-  },
-  sheetTitleWrap: {
-    flex: 1,
   },
   sheetEyebrow: {
     fontSize: 11,
     fontWeight: '700',
-    letterSpacing: 1,
+    letterSpacing: 1.1,
     color: colors.brand,
   },
   sheetTitle: {
-    marginTop: 4,
+    marginTop: 3,
     fontSize: 21,
     fontWeight: '700',
     color: colors.ink,
@@ -893,7 +628,7 @@ const styles = StyleSheet.create({
   sheetClose: {
     width: 34,
     height: 34,
-    borderRadius: 8,
+    borderRadius: 10,
     backgroundColor: colors.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
@@ -910,11 +645,13 @@ const styles = StyleSheet.create({
     color: colors.errorText,
   },
   sheetPrimaryBtn: {
-    height: 48,
-    borderRadius: 12,
+    height: 50,
+    borderRadius: 14,
     backgroundColor: colors.brand,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 8,
   },
   sheetPrimaryText: {
     fontSize: 15,
@@ -922,36 +659,40 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   sheetSecondaryBtn: {
-    height: 46,
-    borderRadius: 12,
+    height: 50,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.inputBorder,
-    backgroundColor: colors.background,
+    backgroundColor: '#F9FAF8',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 8,
   },
   sheetSecondaryText: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     color: colors.ink,
   },
   sheetDemoBtn: {
-    height: 46,
-    borderRadius: 12,
+    height: 48,
+    borderRadius: 14,
     backgroundColor: colors.brandTint,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 7,
   },
   sheetDemoText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
     color: colors.brand,
   },
-  guestLink: {
+  guestBtn: {
     alignItems: 'center',
-    paddingVertical: 6,
+    paddingVertical: 8,
   },
-  guestLinkText: {
+  guestBtnText: {
     fontSize: 13,
     fontWeight: '600',
     color: colors.inkMuted,

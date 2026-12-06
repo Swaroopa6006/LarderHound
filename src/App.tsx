@@ -8,6 +8,7 @@ import { HeroSection } from './components/HeroSection.tsx';
 import { Navbar } from './components/Navbar.tsx';
 import { PortionPlanner } from './components/PortionPlanner.tsx';
 import { OfflineIndicator, PWAInstallBanner } from './components/PWAInstallPrompt.tsx';
+import { PWAOnboarding } from './components/PWAOnboarding.tsx';
 import { RecipeCatalog } from './components/RecipeCatalog.tsx';
 import { SubscriptionPortal } from './components/SubscriptionPortal.tsx';
 import { AuthProvider, useAuth } from './context/AuthContext.tsx';
@@ -28,6 +29,7 @@ function AppShell() {
   const [activeView, setActiveView] = useState<'storefront' | 'portal' | 'admin'>('storefront');
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [boxDrawerOpen, setBoxDrawerOpen] = useState(false);
+  const [pwaOnboardingOpen, setPwaOnboardingOpen] = useState(false);
   const [boxItems, setBoxItems] = useState<BoxDraftItem[]>([]);
 
   const [plannerConfig, setPlannerConfig] = useState<PortionConfigInput>({
@@ -145,6 +147,7 @@ function AppShell() {
         }}
         onOpenAuth={() => setAuthModalOpen(true)}
         onOpenBox={() => setBoxDrawerOpen(true)}
+        onOpenOnboarding={() => setPwaOnboardingOpen(true)}
       />
 
       {activeView === 'admin' ? (
@@ -220,6 +223,12 @@ function AppShell() {
         }}
       />
 
+      <PWAOnboarding
+        forceOpen={pwaOnboardingOpen}
+        onCloseForce={() => setPwaOnboardingOpen(false)}
+        onStartBuilder={() => scrollToSection('portion-builder')}
+        onOpenAuth={() => setAuthModalOpen(true)}
+      />
       <PWAInstallBanner />
       <OfflineIndicator />
     </div>
